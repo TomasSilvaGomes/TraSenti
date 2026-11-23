@@ -1,0 +1,4 @@
+split,mean,median,max
+train,12.0,11.0,28
+validation,11.6,11.0,28
+test,11.8,11.0,30

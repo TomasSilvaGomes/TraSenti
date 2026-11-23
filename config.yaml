@@ -1,0 +1,84 @@
+# Configuração central do projeto.
+# Para mudar dados, modelos ou caminhos, muda aqui e não no código.
+
+seed: 42
+
+# Pastas (relativas à pasta do projeto). Nenhuma vai no .zip de entrega.
+# Os resultados de cada experiência ficam na pasta da própria experiência.
+paths:
+  data: data        # tweets limpos: mz.csv e br.csv
+  models: models    # modelos descarregados e o modelo final da app
+
+# As três etiquetas usadas em todo o projeto, sempre por esta ordem
+labels: [negative, neutral, positive]
+
+# Regimes de treino: com que dados se treina e que validação escolhe os hiperparâmetros.
+# No regime "br" a validação também é BR: o modelo nunca vê dados de Moçambique.
+regimes:
+  br:    {train: [br], validation: br}
+  mz:    {train: [mz], validation: mz}
+  br_mz: {train: [br, mz], validation: mz}
+
+# Conjuntos de teste. O principal é o de Moçambique; o BR serve para comparar.
+test_sets: [mz, br]
+
+datasets:
+  # Fonte principal: tweets em português de Moçambique (AfriSenti, CC-BY 4.0)
+  mz:
+    url_template: https://raw.githubusercontent.com/afrisenti-semeval/afrisent-semeval-2023/main/data/por/{file}.tsv
+    files: {train: train, validation: dev, test: test}
+    format: tsv
+  # Fonte da transferência: tweets em português do Brasil (cardiffnlp)
+  br:
+    url_template: https://huggingface.co/datasets/cardiffnlp/tweet_sentiment_multilingual/resolve/main/data/portuguese/{file}.jsonl
+    files: {train: train, validation: validation, test: test}
+    format: jsonl
+
+# Encoders disponíveis. "core: true" = faz parte do núcleo do trabalho.
+encoders:
+  xlmr_twitter:
+    repo: cardiffnlp/twitter-xlm-roberta-base   # versão base, SEM "-sentiment"
+    core: true
+  bertimbau:
+    repo: neuralmind/bert-base-portuguese-cased
+    core: false
+
+# Experiência 01: TF-IDF + regressão logística
+baseline:
+  C_grid: [0.1, 0.3, 1, 3, 10]   # força da regularização a testar na validação
+  class_weight: balanced         # dá mais peso às classes com menos tweets
+  max_iter: 2000
+
+# Experiência 02: fine-tuning de encoders (valores habituais para modelos "base")
+encoder:
+  models: [xlmr_twitter]     # para incluir o extra: [xlmr_twitter, bertimbau] (e download_models.py --all)
+  seeds: [13, 42, 2026]      # 3 corridas por regime, para medir a variação
+  epochs: 4                  # fica com a melhor época na validação
+  batch_size: 32
+  learning_rate: 2.0e-5
+  weight_decay: 0.01
+  warmup_ratio: 0.1          # 10 % dos passos com taxa de aprendizagem a subir devagar
+  max_length: 128            # tokens por tweet (os tweets são curtos)
+  class_weight: balanced     # igual à baseline: mais peso às classes com menos tweets
+
+# Experiência 03: LLM local, servido pelo Ollama
+llm:
+  ollama_model: qwen3-vl:8b-instruct
+  host: http://127.0.0.1:11434   # só são aceites endereços da própria máquina
+  temperature: 0                 # 0 = respostas sempre iguais para a mesma pergunta
+  k_per_class: 5                 # few-shot: exemplos por classe, tirados do treino MZ
+  timeout: 120                   # segundos à espera de cada resposta
+  max_tweets_per_test: null      # null = todos; um número = amostra ao acaso (se for lento)
+
+# Experiência 04: curva de aprendizagem no regime mz (usa as sementes do encoder)
+learning_curve:
+  fractions: [0.1, 0.25, 0.5, 1.0]   # parte dos tweets de treino MZ usada
+  test_set: mz
+
+# Aplicação (app.py)
+app:
+  regime: mz                     # regime cujo melhor modelo (pela validação) a app usa
+  model_dir: models/sentimz_best # gravado pela experiência 02
+  host: 127.0.0.1                # só acessível na própria máquina
+  port: 7860
+  max_comments_in_summary: 30    # comentários por classe enviados ao LLM para o resumo

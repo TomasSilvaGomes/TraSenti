@@ -1,0 +1,37 @@
+[project]
+name = "sentimz"
+version = "0.1.0"
+description = "Análise de sentimentos em português de Moçambique, 100% local (Trabalho Final de CLN)"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "gradio>=6.32.0",
+    "huggingface-hub",
+    "matplotlib>=3.11.2",
+    "pandas",
+    "pyyaml",
+    "scikit-learn",
+    "torch==2.14.*",   # mesma versão no Mac e no PC
+    "transformers",
+]
+
+[dependency-groups]
+dev = ["pytest", "ruff"]
+
+# PyTorch com CUDA no PC com NVIDIA (Linux ou Windows); no Mac usa a versão normal (GPU via MPS)
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu130", marker = "sys_platform == 'linux' or sys_platform == 'win32'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.ruff]
+line-length = 100
+cache-dir = ".venv/.ruff_cache"   # cache dentro do .venv, para não sujar a pasta
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-p no:cacheprovider"   # não cria a pasta .pytest_cache

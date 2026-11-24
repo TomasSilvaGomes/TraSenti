@@ -1,7 +1,5 @@
-# Ambiente e caches
 .venv/
 __pycache__/
 
-# Gerados pelos scripts (não vão no .zip)
 data/
 models/

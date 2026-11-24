@@ -1,0 +1,41 @@
+# Tema claro e suave (branco quente), sem fontes da Internet: a app tem de funcionar sem rede.
+# Os cartões, o cabeçalho e as animações estão em ui.py (CSS).
+
+[browser]
+gatherUsageStats = false   # não envia estatísticas de utilização
+
+[server]
+address = "127.0.0.1"      # só acessível nesta máquina
+
+[client]
+toolbarMode = "viewer"     # esconde o botão "Deploy" e as opções de programador
+
+[theme]
+base = "light"
+primaryColor = "#5B5BD6"              # índigo suave (texto branco nos botões: contraste 5,4:1)
+backgroundColor = "#FAF9F7"           # branco quente da página
+secondaryBackgroundColor = "#F2F0EC"  # fundo das caixas de texto e controlos
+textColor = "#2B2A28"
+borderColor = "#ECE9E4"
+linkColor = "#5B5BD6"
+showWidgetBorder = true
+baseRadius = "12px"
+buttonRadius = "999px"
+baseFontSize = 15
+headingFontWeights = [650, 600, 600, 600, 600, 600]
+metricValueFontSize = "1.9rem"
+metricValueFontWeight = 650
+paddingTop = "1.5rem"
+
+# Cores dos avisos e das etiquetas (st.badge), mais suaves que as de origem
+greenColor = "#2f9e7c"
+redColor = "#c2455a"
+orangeColor = "#d98a1f"
+blueColor = "#3f86d6"
+violetColor = "#8e6fd0"
+grayColor = "#8a867f"
+
+# Anotadores, XLM-EMO, Qwen, AMALIA (validadas para daltonismo)
+chartCategoricalColors = ["#a39e94", "#4f8fdc", "#2fae8f", "#ec7f4f", "#8e6fd0", "#e3a032"]
+dataframeBorderColor = "#ECE9E4"
+dataframeHeaderBackgroundColor = "#F6F4F0"

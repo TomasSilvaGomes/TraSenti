@@ -1,4 +1,4 @@
-"""Peças partilhadas por todos os scripts: configuração, caminhos e dispositivo."""
+"""Peças partilhadas por todos os scripts: configuração, caminhos, dados e dispositivo."""
 
 import logging
 from pathlib import Path
@@ -25,25 +25,14 @@ def path_of(cfg: dict[str, Any], key: str) -> Path:
     return folder
 
 
-def load_source(data_dir: Path, source: str) -> pd.DataFrame:
-    """Lê data/<fonte>.csv. A coluna "id" é a linha no ficheiro: serve para ligar previsões ao tweet."""
-    # keep_default_na=False: um tweet que diga só "NA" continua a ser texto
-    df = pd.read_csv(data_dir / f"{source}.csv", keep_default_na=False)
-    return df.rename_axis("id").reset_index()
-
-
-def split_of(df: pd.DataFrame, split: str) -> pd.DataFrame:
-    """Só as linhas de uma partição (train, validation ou test)."""
+def load_dataset(cfg: dict[str, Any], name: str, split: str) -> pd.DataFrame:
+    """Lê uma partição de data/<nome>.csv (colunas: id, split, text e uma coluna por emoção)."""
+    path = path_of(cfg, "data") / f"{name}.csv"
+    if not path.exists():
+        raise FileNotFoundError(f"Falta {path}. Corre primeiro: uv run python prepare_data.py")
+    # keep_default_na=False: um texto que diga só "NA" continua a ser texto
+    df = pd.read_csv(path, keep_default_na=False)
     return df[df["split"] == split].reset_index(drop=True)
-
-
-def regime_data(data_dir: Path, regime: dict[str, Any]) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Devolve (treino, validação) de um regime, por ex. {train: [br, mz], validation: mz}."""
-    train = pd.concat(
-        [split_of(load_source(data_dir, s), "train") for s in regime["train"]], ignore_index=True
-    )
-    validation = split_of(load_source(data_dir, regime["validation"]), "validation")
-    return train, validation
 
 
 def best_device() -> torch.device:
@@ -58,14 +47,12 @@ def best_device() -> torch.device:
 def setup_logging() -> None:
     """Mensagens simples no ecrã, sem o ruído das bibliotecas."""
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    logging.getLogger("httpx").setLevel(logging.WARNING)  # esconde os pedidos HTTP um a um
+    for noisy in ("httpx", "httpcore", "huggingface_hub", "urllib3"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
 def quiet_transformers() -> None:
-    """Esconde as barras de progresso e o relatório de pesos do transformers.
-
-    O aviso da "cabeça" nova de classificação é esperado: é ela que se treina.
-    """
+    """Esconde as barras de progresso e os avisos do transformers."""
     from transformers.utils import logging as transformers_logging
 
     transformers_logging.set_verbosity_error()

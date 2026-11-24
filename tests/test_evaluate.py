@@ -1,54 +1,98 @@
-"""Testes das métricas comuns a todas as experiências."""
+"""Testes das métricas, do limiar do XLM-EMO e das tabelas."""
 
-import json
+import math
 
 import pandas as pd
 import pytest
 
-from evaluate import compute_scores, save_results
+from encoder import presence_from_probs
+from evaluate import intensity_confusion, intensity_scores, latex_escape, presence_scores
+from run import choose_threshold, main_table
 
-LABELS = ["negative", "neutral", "positive"]
-
-
-def test_perfect_predictions_score_one() -> None:
-    y = ["negative", "neutral", "positive", "neutral"]
-
-    scores = compute_scores(y, y, LABELS)
-
-    assert scores["macro_f1"] == 1.0
-    assert scores["weighted_f1"] == 1.0
-    assert scores["accuracy"] == 1.0
+EMOTIONS = ["anger", "joy"]
 
 
-def test_always_neutral_has_high_accuracy_but_low_macro_f1() -> None:
-    # É por isto que a métrica principal é o macro-F1: dizer sempre "neutro"
-    # acerta muito quando há muitos neutros, mas falha nas outras classes.
-    y_true = ["neutral"] * 8 + ["negative", "positive"]
-    y_pred = ["neutral"] * 10
-
-    scores = compute_scores(y_true, y_pred, LABELS)
-
-    assert scores["accuracy"] == pytest.approx(0.8)
-    # F1 do neutro = 2·0.8·1/(0.8+1) ≈ 0.889; negativo e positivo = 0
-    assert scores["macro_f1"] == pytest.approx(0.889 / 3, abs=1e-3)
-    assert scores["f1_per_class"] == pytest.approx(
-        {"negative": 0.0, "neutral": 0.889, "positive": 0.0}, abs=1e-3
-    )
+def frame(rows: list[list[int]]) -> pd.DataFrame:
+    return pd.DataFrame(rows, columns=EMOTIONS)
 
 
-def test_confusion_rows_are_true_labels_and_columns_are_predictions() -> None:
-    scores = compute_scores(["negative", "positive"], ["positive", "positive"], LABELS)
+def test_presence_f1_per_emotion_and_macro() -> None:
+    gold = frame([[1, 0], [1, 0], [0, 2], [0, 0]])
+    pred = frame([[1, 0], [0, 0], [0, 3], [0, 1]])   # raiva: P=1, R=0.5; alegria: P=0.5, R=1
 
-    # Linha = etiqueta verdadeira, coluna = previsão (pela ordem de LABELS)
-    assert scores["confusion"] == [[0, 0, 1], [0, 0, 0], [0, 0, 1]]
+    scores = presence_scores(gold, pred, EMOTIONS)
+
+    assert scores["per_emotion"]["anger"]["f1"] == pytest.approx(2 / 3)
+    assert scores["per_emotion"]["joy"]["f1"] == pytest.approx(2 / 3)
+    assert scores["macro_f1"] == pytest.approx(2 / 3)
+    assert scores["per_emotion"]["anger"]["support"] == 2
 
 
-def test_save_results_writes_metrics_and_predictions(tmp_path) -> None:
-    records = [{"regime": "mz", "test_set": "mz", "macro_f1": 0.5}]
-    predictions = pd.DataFrame({"regime": ["mz"], "test_set": ["mz"], "id": [0],
-                                "label": ["neutral"], "pred": ["neutral"]})
+def test_pearson_is_nan_when_prediction_is_constant() -> None:
+    gold = frame([[0, 1], [3, 2], [1, 3]])
+    pred = frame([[0, 0], [3, 0], [1, 0]])
 
-    save_results(tmp_path, records, predictions)
+    scores = intensity_scores(gold, pred, EMOTIONS)
 
-    assert json.loads((tmp_path / "metrics.json").read_text()) == records
-    assert pd.read_csv(tmp_path / "predictions.csv").shape == (1, 5)
+    assert scores["pearson"]["anger"] == pytest.approx(1.0)
+    assert math.isnan(scores["pearson"]["joy"])
+    assert scores["mean_pearson"] == pytest.approx(1.0)   # a média ignora o NaN
+
+
+def test_intensity_confusion_counts_all_emotions() -> None:
+    matrix = intensity_confusion(frame([[0, 3]]), frame([[1, 3]]), EMOTIONS)
+
+    assert matrix[0][1] == 1 and matrix[3][3] == 1 and sum(map(sum, matrix)) == 2
+
+
+def test_xlm_emo_presence_uses_threshold() -> None:
+    probs = pd.DataFrame({"anger": [0.9, 0.5], "joy": [0.1, 0.5]})
+
+    pred = presence_from_probs(probs, ["anger", "disgust", "joy"], threshold=0.6)
+
+    assert pred.to_dict("list") == {"anger": [1, 0], "disgust": [0, 0], "joy": [0, 0]}
+
+
+def test_threshold_is_chosen_on_dev() -> None:
+    # Só o 1.º texto tem emoção: um limiar alto evita o falso positivo do 2.º
+    probs = pd.DataFrame({"anger": [0.95, 0.55], "joy": [0.05, 0.45]})
+    gold = frame([[1, 0], [0, 0]])
+
+    best, scores = choose_threshold(probs, gold, EMOTIONS, [0.5, 0.9])
+
+    assert best == 0.9 and scores[0.9] > scores[0.5]
+
+
+def test_main_table_shows_dash_when_metric_is_missing() -> None:
+    records = [{"model": "xlm_emo", "dataset": "mz", "presence_4": {"macro_f1": 0.5}}]
+
+    row = main_table(records).iloc[0]
+
+    assert row["Modelo"] == "XLM-EMO" and row["Macro-F1 (4 emoções)"] == "0.500"
+    assert row["Macro-F1 (6 emoções)"] == "—"
+
+
+def test_accuracy_and_exact_match() -> None:
+    gold = frame([[1, 0], [0, 1]])
+    pred = frame([[1, 0], [1, 1]])   # 3 de 4 decisões certas; 1 de 2 textos todo certo
+
+    scores = presence_scores(gold, pred, EMOTIONS)
+
+    assert scores["accuracy"] == 0.75 and scores["exact_match"] == 0.5
+
+
+def test_polarity_scores() -> None:
+    from evaluate import polarity_scores
+
+    gold = pd.Series(["positivo", "negativo", "neutro", "negativo"])
+    pred = pd.Series(["positivo", "negativo", "negativo", "negativo"])
+
+    s = polarity_scores(gold, pred, ["positivo", "negativo", "misto", "neutro"])
+
+    assert s["accuracy"] == 0.75
+    assert set(s["f1_per_class"]) == {"positivo", "negativo", "neutro"}   # "misto" não aparece
+    assert s["confusion"][3][1] == 1                                       # um neutro previsto como negativo
+
+
+def test_latex_escape() -> None:
+    assert latex_escape("F1 & 50% $\\pm$") == r"F1 \& 50\% $\pm$"

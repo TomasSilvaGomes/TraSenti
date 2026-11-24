@@ -1,32 +1,30 @@
-"""Cliente mínimo para o LLM local (Ollama), usado pela experiência 03 e pela app.
+"""LLM local (Ollama) para reconhecer emoções e a sua intensidade, sem exemplos (zero-shot).
 
 Por segurança só fala com endereços da própria máquina: nada sai para a Internet.
 """
 
 import json
-import random
 import urllib.request
 from typing import Any
 from urllib.parse import urlparse
 
-import pandas as pd
-
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+INTENSITIES = [0, 1, 2, 3]
 
 SYSTEM_PROMPT = (
-    "És um anotador de sentimento de tweets escritos em português de Moçambique. "
-    "Lê o tweet e decide o sentimento global de quem o escreveu:\n"
-    "- negative: tristeza, raiva, crítica, queixa ou desânimo\n"
-    "- neutral: informação, pergunta ou opinião sem emoção clara\n"
-    "- positive: alegria, elogio, gratidão ou entusiasmo\n"
-    "Tem atenção à ironia e aos emojis. "
-    'Responde só com JSON no formato {"label": "negative" | "neutral" | "positive"}.'
-)
-
-SUMMARY_PROMPT = (
-    "Recebes comentários já classificados por sentimento. Em português simples e em "
-    "no máximo 6 frases, resume os principais temas dos comentários positivos e dos "
-    "negativos. Não inventes nada que não esteja nos comentários."
+    "És um anotador de emoções em textos curtos escritos em português "
+    "(de Moçambique ou do Brasil). Para cada uma das seis emoções, indica a intensidade "
+    "com que a maioria das pessoas diria que o autor do texto a está a sentir:\n"
+    "0 = ausente, 1 = baixa, 2 = moderada, 3 = alta.\n"
+    "Um texto pode não ter nenhuma emoção (tudo a 0) ou ter várias ao mesmo tempo.\n"
+    "- anger (raiva): irritação, indignação, revolta\n"
+    "- disgust (nojo): repulsa, aversão\n"
+    "- fear (medo): receio, ansiedade, sensação de ameaça\n"
+    "- joy (alegria): felicidade, satisfação, entusiasmo, gratidão\n"
+    "- sadness (tristeza): pesar, desânimo, perda\n"
+    "- surprise (surpresa): espanto perante algo inesperado\n"
+    "Tem atenção à ironia e aos emojis. Responde só com JSON no formato "
+    '{"anger": 0, "disgust": 0, "fear": 0, "joy": 0, "sadness": 0, "surprise": 0}.'
 )
 
 
@@ -37,17 +35,22 @@ def check_local(url: str) -> None:
         raise ValueError(f"Só são aceites endereços locais para o LLM, recebi: {url}")
 
 
-def label_schema(labels: list[str]) -> dict[str, Any]:
-    """Esquema JSON que obriga o LLM a responder só com uma das etiquetas."""
+def emotion_schema(emotions: list[str]) -> dict[str, Any]:
+    """Esquema JSON que obriga o LLM a dar uma intensidade 0–3 a cada emoção."""
     return {
         "type": "object",
-        "properties": {"label": {"type": "string", "enum": labels}},
-        "required": ["label"],
+        "properties": {e: {"type": "integer", "enum": INTENSITIES} for e in emotions},
+        "required": list(emotions),
     }
 
 
+def build_messages(text: str) -> list[dict[str, str]]:
+    """A conversa enviada ao LLM: instruções e o texto a analisar."""
+    return [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": text}]
+
+
 def chat(messages: list[dict[str, str]], llm_cfg: dict[str, Any],
-         schema: dict[str, Any] | None = None) -> str:
+         schema: dict[str, Any] | None = None, seed: int = 42) -> str:
     """Envia uma conversa ao Ollama local e devolve o texto da resposta."""
     url = llm_cfg["host"].rstrip("/") + "/api/chat"
     check_local(url)  # valida antes de qualquer ligação
@@ -56,7 +59,7 @@ def chat(messages: list[dict[str, str]], llm_cfg: dict[str, Any],
         "messages": messages,
         "stream": False,
         # Temperatura 0 e semente fixa: a mesma pergunta dá a mesma resposta
-        "options": {"temperature": llm_cfg["temperature"], "seed": llm_cfg.get("seed", 42)},
+        "options": {"temperature": llm_cfg["temperature"], "seed": seed},
     }
     if schema is not None:
         body["format"] = schema
@@ -67,40 +70,18 @@ def chat(messages: list[dict[str, str]], llm_cfg: dict[str, Any],
         return json.loads(response.read())["message"]["content"]
 
 
-def parse_label(content: str, labels: list[str]) -> str:
-    """Extrai a etiqueta da resposta. Se a resposta não servir, devolve "invalid"."""
+def parse_intensities(content: str, emotions: list[str]) -> dict[str, int] | None:
+    """Extrai as intensidades da resposta. Devolve None se a resposta não servir."""
     try:
-        label = json.loads(content)["label"]
-    except (json.JSONDecodeError, KeyError, TypeError):
-        return "invalid"
-    label = str(label).strip().lower()
-    return label if label in labels else "invalid"
+        data = json.loads(content)
+        values = {e: int(data[e]) for e in emotions}
+    except (json.JSONDecodeError, KeyError, TypeError, ValueError):
+        return None
+    return values if all(v in INTENSITIES for v in values.values()) else None
 
 
-def few_shot_examples(train: pd.DataFrame, k_per_class: int, seed: int) -> list[tuple[str, str]]:
-    """Escolhe k tweets de cada classe, ao acaso, e baralha a ordem.
-
-    Baralhar evita que o LLM veja todos os exemplos de uma classe seguidos.
-    """
-    picked = train.groupby("label", group_keys=False).sample(n=k_per_class, random_state=seed)
-    examples = list(zip(picked["text"], picked["label"]))
-    random.Random(seed).shuffle(examples)
-    return examples
-
-
-def build_messages(text: str, examples: list[tuple[str, str]]) -> list[dict[str, str]]:
-    """Monta a conversa: instruções, exemplos (few-shot) e o tweet a classificar."""
-    messages = [{"role": "system", "content": SYSTEM_PROMPT}]
-    for example_text, example_label in examples:
-        messages.append({"role": "user", "content": example_text})
-        messages.append({"role": "assistant", "content": json.dumps({"label": example_label})})
-    messages.append({"role": "user", "content": text})
-    return messages
-
-
-def build_summary_messages(comments_by_label: dict[str, list[str]]) -> list[dict[str, str]]:
-    """Monta o pedido de resumo para a app: os comentários agrupados por sentimento."""
-    blocks = [f"## {label}\n" + "\n".join(f"- {c}" for c in comments)
-              for label, comments in comments_by_label.items() if comments]
-    return [{"role": "system", "content": SUMMARY_PROMPT},
-            {"role": "user", "content": "\n\n".join(blocks)}]
+def analyze(text: str, emotions: list[str], llm_cfg: dict[str, Any],
+            seed: int = 42) -> tuple[dict[str, int] | None, str]:
+    """Pede ao LLM as intensidades de um texto. Devolve (intensidades ou None, resposta crua)."""
+    content = chat(build_messages(text), llm_cfg, emotion_schema(emotions), seed)
+    return parse_intensities(content, emotions), content

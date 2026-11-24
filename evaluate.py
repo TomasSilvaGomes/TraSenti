@@ -1,59 +1,95 @@
-"""Métricas e gravação de resultados, iguais para todas as experiências.
+"""Métricas usadas no relatório (as mesmas da SemEval-2025 Task 11).
 
-Cada experiência guarda na sua pasta:
-    metrics.json      uma entrada por corrida e conjunto de teste, com todas as métricas
-    predictions.csv   previsão de cada tweet (o "id" liga ao tweet em data/<test_set>.csv,
-                      sem repetir o texto)
+- Presença de cada emoção (está ou não está no texto): F1 por emoção e macro-F1
+  (média simples do F1 das emoções). Também o micro-F1, que conta todas as decisões juntas.
+- Intensidade (0–3): correlação de Pearson por emoção e a sua média.
+- Polaridade derivada das emoções (positivo, negativo, misto, neutro): accuracy e macro-F1.
 """
 
-import json
-from collections.abc import Sequence
-from pathlib import Path
+import math
 from typing import Any
 
+import numpy as np
 import pandas as pd
-from sklearn.metrics import accuracy_score, confusion_matrix, f1_score
-
-# Colunas que identificam uma configuração (as que existirem nos resultados)
-GROUP_KEYS = ("experiment", "model", "approach", "regime")
+from sklearn.metrics import confusion_matrix, f1_score, precision_score, recall_score
 
 
-def compute_scores(y_true: Sequence[str], y_pred: Sequence[str], labels: list[str]) -> dict[str, Any]:
-    """Calcula as métricas usadas no relatório.
-
-    - macro_f1:    média simples do F1 das três classes (métrica principal)
-    - weighted_f1: média pesada pelo nº de tweets de cada classe (métrica oficial da SemEval)
-    - accuracy:    percentagem de acertos
-    - f1_per_class e confusion (linha = verdadeiro, coluna = previsto)
-    Previsões fora das etiquetas (por ex. "invalid" no LLM) contam como erro.
-    """
-    per_class = f1_score(y_true, y_pred, labels=labels, average=None, zero_division=0)
+def presence_scores(gold: pd.DataFrame, pred: pd.DataFrame, emotions: list[str]) -> dict[str, Any]:
+    """F1 da presença de cada emoção. Uma intensidade > 0 conta como "presente"."""
+    g = (gold[emotions].to_numpy() > 0).astype(int)
+    p = (pred[emotions].to_numpy() > 0).astype(int)
+    per_emotion = {
+        e: {
+            "precision": float(precision_score(g[:, i], p[:, i], zero_division=0)),
+            "recall": float(recall_score(g[:, i], p[:, i], zero_division=0)),
+            "f1": float(f1_score(g[:, i], p[:, i], zero_division=0)),
+            "support": int(g[:, i].sum()),
+        }
+        for i, e in enumerate(emotions)
+    }
     return {
-        "macro_f1": float(f1_score(y_true, y_pred, labels=labels, average="macro", zero_division=0)),
-        "weighted_f1": float(
-            f1_score(y_true, y_pred, labels=labels, average="weighted", zero_division=0)
-        ),
-        "accuracy": float(accuracy_score(y_true, y_pred)),
-        "f1_per_class": {label: float(f) for label, f in zip(labels, per_class)},
-        "confusion": confusion_matrix(y_true, y_pred, labels=labels).tolist(),
+        "macro_f1": float(np.mean([s["f1"] for s in per_emotion.values()])),
+        "micro_f1": float(f1_score(g.ravel(), p.ravel(), zero_division=0)),
+        # Accuracy de cada decisão (emoção × texto) e do texto inteiro (todas as emoções certas)
+        "accuracy": float((g == p).mean()),
+        "exact_match": float((g == p).all(axis=1).mean()),
+        "per_emotion": per_emotion,
     }
 
 
-def save_results(folder: Path, records: list[dict[str, Any]],
-                 predictions: pd.DataFrame | None = None) -> None:
-    """Grava metrics.json (e predictions.csv, se houver) na pasta da experiência."""
-    (folder / "metrics.json").write_text(json.dumps(records, indent=2, ensure_ascii=False))
-    if predictions is not None:
-        predictions.to_csv(folder / "predictions.csv", index=False)
+def polarity_scores(gold: pd.Series, pred: pd.Series, labels: list[str]) -> dict[str, Any]:
+    """Accuracy, macro-F1 e matriz de confusão da polaridade (positivo, negativo, misto, neutro)."""
+    present = [lb for lb in labels if lb in set(gold) | set(pred)]
+    per_class = f1_score(gold, pred, labels=present, average=None, zero_division=0)
+    return {
+        "accuracy": float((gold.to_numpy() == pred.to_numpy()).mean()),
+        "macro_f1": float(np.mean(per_class)),
+        "f1_per_class": {lb: float(f) for lb, f in zip(present, per_class)},
+        "confusion": confusion_matrix(gold, pred, labels=labels).tolist(),
+    }
 
 
-def summary_table(records: list[dict[str, Any]]) -> pd.DataFrame:
-    """Tabela curta para ver no ecrã: macro-F1 por configuração e conjunto de teste.
+def pearson(x: np.ndarray, y: np.ndarray) -> float:
+    """Correlação de Pearson; NaN se uma das séries for constante (a correlação não existe)."""
+    if np.std(x) == 0 or np.std(y) == 0:
+        return math.nan
+    return float(np.corrcoef(x, y)[0, 1])
 
-    "mean" é a média e "std" o desvio-padrão entre corridas (sementes).
-    Com uma só corrida (por ex. a baseline), o desvio fica vazio.
-    """
-    df = pd.DataFrame(records)
-    keys = [k for k in GROUP_KEYS if k in df.columns and k != "experiment"]
-    table = df.groupby(keys + ["test_set"])["macro_f1"].agg(["mean", "std"])
-    return table.unstack("test_set").round(3)
+
+def intensity_scores(gold: pd.DataFrame, pred: pd.DataFrame, emotions: list[str]) -> dict[str, Any]:
+    """Pearson entre a intensidade verdadeira e a prevista, por emoção, e a média."""
+    per_emotion = {e: pearson(gold[e].to_numpy(float), pred[e].to_numpy(float)) for e in emotions}
+    valid = [r for r in per_emotion.values() if not math.isnan(r)]
+    return {"mean_pearson": float(np.mean(valid)) if valid else math.nan, "pearson": per_emotion}
+
+
+def intensity_confusion(gold: pd.DataFrame, pred: pd.DataFrame, emotions: list[str]) -> list[list[int]]:
+    """Matriz 4×4 (linha = intensidade verdadeira 0–3, coluna = prevista), todas as emoções juntas."""
+    matrix = np.zeros((4, 4), dtype=int)
+    for e in emotions:
+        for t, p in zip(gold[e].astype(int), pred[e].astype(int)):
+            matrix[t, p] += 1
+    return matrix.tolist()
+
+
+LATEX_SPECIAL = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "_": r"\_",
+                 "#": r"\#", "{": r"\{", "}": r"\}"}
+
+
+def latex_escape(text: Any) -> str:
+    """Escapa os caracteres especiais do LaTeX (o que está entre $...$ fica intacto)."""
+    parts = str(text).split("$")
+    parts[::2] = ["".join(LATEX_SPECIAL.get(ch, ch) for ch in part) for part in parts[::2]]
+    return "$".join(parts)
+
+
+def to_latex(df: pd.DataFrame, caption: str, label: str, text_columns: set[str]) -> str:
+    """Tabela LaTeX simples com booktabs (\\usepackage{booktabs}), pronta a colar no relatório."""
+    align = "".join("l" if c in text_columns else "r" for c in df.columns)
+    header = " & ".join(latex_escape(c) for c in df.columns) + r" \\"
+    body = [" & ".join(latex_escape(v) for v in row) + r" \\" for row in df.itertuples(index=False)]
+    return "\n".join([
+        r"\begin{table}[ht]", r"\centering", rf"\caption{{{caption}}}", rf"\label{{{label}}}",
+        rf"\begin{{tabular}}{{{align}}}", r"\toprule", header, r"\midrule", *body,
+        r"\bottomrule", r"\end{tabular}", r"\end{table}", "",
+    ])

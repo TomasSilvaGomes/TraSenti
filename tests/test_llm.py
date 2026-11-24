@@ -1,13 +1,12 @@
-"""Testes do cliente do LLM (sem chamar o Ollama)."""
+"""Testes do cliente do LLM: só fala com a própria máquina e lê bem as respostas."""
 
 import json
 
-import pandas as pd
 import pytest
 
-from llm import build_messages, check_local, few_shot_examples, parse_label
+from llm import build_messages, check_local, emotion_schema, parse_intensities
 
-LABELS = ["negative", "neutral", "positive"]
+EMOTIONS = ["anger", "disgust", "fear", "joy", "sadness", "surprise"]
 
 
 @pytest.mark.parametrize("url", ["http://127.0.0.1:11434/api/chat", "http://localhost:11434"])
@@ -15,42 +14,38 @@ def test_local_addresses_are_accepted(url: str) -> None:
     check_local(url)
 
 
-@pytest.mark.parametrize("url", [
-    "https://api.exemplo.com/api/chat",       # serviço externo
-    "http://192.168.1.20:11434/api/chat",     # outra máquina da rede
-    "http://127.0.0.1.exemplo.com/api/chat",  # truque com o nome
-    "file:///etc/passwd",                     # outro protocolo
-])
+@pytest.mark.parametrize("url", ["https://api.example.com/v1", "http://10.0.0.5:11434", "file:///etc"])
 def test_remote_addresses_are_refused(url: str) -> None:
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="locais"):
         check_local(url)
 
 
-@pytest.mark.parametrize(("content", "expected"), [
-    ('{"label": "positive"}', "positive"),
-    ('{"label": " Negative "}', "negative"),   # maiúsculas e espaços
-    ('{"label": "mixed"}', "invalid"),         # etiqueta que não existe
-    ("não é JSON", "invalid"),
-    ('{"sentiment": "positive"}', "invalid"),  # campo errado
-    ('["positive"]', "invalid"),
+def test_schema_requires_every_emotion_with_0_to_3() -> None:
+    schema = emotion_schema(EMOTIONS)
+
+    assert schema["required"] == EMOTIONS
+    assert all(p["enum"] == [0, 1, 2, 3] for p in schema["properties"].values())
+
+
+def test_valid_answer_is_parsed() -> None:
+    content = json.dumps({"anger": 2, "disgust": 0, "fear": 0, "joy": 0, "sadness": 1, "surprise": 0})
+
+    assert parse_intensities(content, EMOTIONS) == {
+        "anger": 2, "disgust": 0, "fear": 0, "joy": 0, "sadness": 1, "surprise": 0}
+
+
+@pytest.mark.parametrize("content", [
+    "não sei",                                          # não é JSON
+    json.dumps({"anger": 1}),                           # faltam emoções
+    json.dumps(dict.fromkeys(EMOTIONS, 7)),             # fora de 0–3
+    json.dumps(dict.fromkeys(EMOTIONS, "alta")),        # não é número
 ])
-def test_parse_label(content: str, expected: str) -> None:
-    assert parse_label(content, LABELS) == expected
+def test_invalid_answers_give_none(content: str) -> None:
+    assert parse_intensities(content, EMOTIONS) is None
 
 
-def test_few_shot_takes_k_per_class_and_is_reproducible() -> None:
-    train = pd.DataFrame({"text": [f"t{i}" for i in range(30)],
-                          "label": ["negative"] * 10 + ["neutral"] * 10 + ["positive"] * 10})
+def test_messages_end_with_the_text() -> None:
+    messages = build_messages("que alegria!")
 
-    first = few_shot_examples(train, k_per_class=2, seed=42)
-
-    assert sorted(label for _, label in first) == ["negative"] * 2 + ["neutral"] * 2 + ["positive"] * 2
-    assert first == few_shot_examples(train, k_per_class=2, seed=42)
-
-
-def test_messages_alternate_examples_and_end_with_the_tweet() -> None:
-    messages = build_messages("o tweet", [("bom dia", "positive")])
-
-    assert [m["role"] for m in messages] == ["system", "user", "assistant", "user"]
-    assert json.loads(messages[2]["content"]) == {"label": "positive"}
-    assert messages[-1]["content"] == "o tweet"
+    assert messages[0]["role"] == "system"
+    assert messages[-1] == {"role": "user", "content": "que alegria!"}

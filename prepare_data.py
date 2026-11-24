@@ -1,29 +1,23 @@
-"""Descarregar os tweets, limpá-los e guardá-los em data/.
+"""Descarregar o BRIGHTER (português de Moçambique e do Brasil), limpar e guardar em data/.
 
 Uso:
     uv run python prepare_data.py           # só descarrega o que ainda não existe
     uv run python prepare_data.py --force   # volta a descarregar tudo
 
-Resultado: data/mz.csv e data/br.csv, com as colunas text, label, split.
+Resultado: data/mz.csv e data/br.csv, com as colunas id, split, text e uma por emoção
+(0/1 em mz; intensidade 0–3 em br).
 """
 
 import argparse
-import io
-import json
 import logging
 import re
-import urllib.request
 
 import pandas as pd
+from huggingface_hub import hf_hub_download
 
 from common import load_config, path_of, setup_logging
 
 logger = logging.getLogger(__name__)
-
-LABELS = ("negative", "neutral", "positive")
-
-# Na cardiffnlp as etiquetas vêm como números
-BR_LABEL_MAP = {"0": "negative", "1": "neutral", "2": "positive"}
 
 # Padrões para a limpeza do texto
 URL_RE = re.compile(r"https?://\S+|www\.\S+")
@@ -32,80 +26,34 @@ SPACES_RE = re.compile(r"\s+")
 
 
 def normalize_text(text: str) -> str:
-    """Limpa um tweet sem lhe tirar o sentimento.
+    """Limpa um texto sem lhe tirar a emoção.
 
-    - links -> "http"    (assim fazia o pré-treino do XLM-R Twitter)
+    - links -> "http"    (convenção do pré-treino do XLM-R de Twitter)
     - @alguem -> "@user" (esconde nomes de utilizador)
     - espaços repetidos -> um só espaço
-    Emojis, pontuação e maiúsculas ficam: ajudam a perceber o sentimento.
+    Emojis, pontuação e maiúsculas ficam: ajudam a perceber a emoção.
     """
-    text = URL_RE.sub("http", text)
+    text = URL_RE.sub("http", str(text))
     text = MENTION_RE.sub("@user", text)
     return SPACES_RE.sub(" ", text).strip()
 
 
-def check_labels(df: pd.DataFrame) -> pd.DataFrame:
-    """Garante que só aparecem as três etiquetas esperadas."""
-    unknown = set(df["label"]) - set(LABELS)
-    if unknown:
-        raise ValueError(f"Etiquetas desconhecidas: {sorted(unknown)}")
-    return df
-
-
-def parse_tsv(content: str) -> pd.DataFrame:
-    """Lê o formato do AfriSenti: TSV com as colunas tweet e label."""
-    # quoting=3 desliga o tratamento de aspas: há tweets com aspas soltas
-    df = pd.read_csv(io.StringIO(content), sep="\t", quoting=3, dtype=str, keep_default_na=False)
-    df = df.rename(columns={"tweet": "text"})[["text", "label"]]
-    df["label"] = df["label"].str.strip()
-    return check_labels(df)
-
-
-def parse_jsonl(content: str) -> pd.DataFrame:
-    """Lê o formato da cardiffnlp: uma linha JSON por tweet, etiqueta como número."""
-    rows = [json.loads(line) for line in content.splitlines() if line.strip()]
-    df = pd.DataFrame(
-        {
-            "text": [r["text"] for r in rows],
-            "label": [BR_LABEL_MAP.get(str(r["label"]), str(r["label"])) for r in rows],
-        }
-    )
-    return check_labels(df)
-
-
-PARSERS = {"tsv": parse_tsv, "jsonl": parse_jsonl}
-
-
-def download_text(url: str) -> str:
-    """Descarrega um ficheiro de texto (só aceita ligações https)."""
-    if not url.startswith("https://"):
-        raise ValueError(f"Só aceito ligações https: {url}")
-    logger.info("A descarregar %s", url)
-    with urllib.request.urlopen(url, timeout=60) as response:
-        return response.read().decode("utf-8")
-
-
-def build_source(spec: dict) -> pd.DataFrame:
-    """Junta as três partições (train/validation/test) de uma fonte numa só tabela."""
-    parse = PARSERS[spec["format"]]
-    parts = []
-    for split, file_stem in spec["files"].items():
-        part = parse(download_text(spec["url_template"].format(file=file_stem)))
-        part["split"] = split
-        parts.append(part)
-
-    df = pd.concat(parts, ignore_index=True)
+def to_table(raw: pd.DataFrame, split: str, emotions: list[str]) -> pd.DataFrame:
+    """Passa uma partição do BRIGHTER ao formato do projeto e verifica os valores."""
+    missing = set(emotions) - set(raw.columns)
+    if missing:
+        raise ValueError(f"Faltam colunas de emoções: {sorted(missing)}")
+    df = raw[["id", "text", *emotions]].copy()
+    df.insert(1, "split", split)
     df["text"] = df["text"].map(normalize_text)
-
-    # Tweets que ficaram vazios depois da limpeza não servem para nada
-    empty = df["text"].eq("")
-    if empty.any():
-        logger.warning("Removidos %d tweets vazios", int(empty.sum()))
-    return df[~empty].reset_index(drop=True)
+    df[emotions] = df[emotions].astype(int)
+    if not df[emotions].isin([0, 1, 2, 3]).all().all():
+        raise ValueError("Há intensidades fora de 0–3")
+    return df[df["text"] != ""].reset_index(drop=True)
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Descarrega e limpa os tweets.")
+    parser = argparse.ArgumentParser(description="Descarrega e limpa o BRIGHTER.")
     parser.add_argument("--force", action="store_true", help="volta a descarregar tudo")
     args = parser.parse_args()
 
@@ -118,7 +66,12 @@ def main() -> None:
         if out.exists() and not args.force:
             logger.info("%s já existe, não descarrego (usa --force para repetir)", out.name)
             continue
-        df = build_source(spec)
+        parts = []
+        for split in cfg["splits"]:
+            path = hf_hub_download(spec["repo"], f"{spec['folder']}/{split}-00000-of-00001.parquet",
+                                   repo_type="dataset", revision=spec["revision"])
+            parts.append(to_table(pd.read_parquet(path), split, cfg["emotions"]))
+        df = pd.concat(parts, ignore_index=True)
         df.to_csv(out, index=False)
         logger.info("%s guardado · %s", out.name, df.groupby("split").size().to_dict())
 

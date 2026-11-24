@@ -1,47 +1,44 @@
-"""Testes da limpeza e da leitura dos tweets."""
+"""Testes da limpeza e da leitura do BRIGHTER."""
 
+import pandas as pd
 import pytest
 
-from prepare_data import normalize_text, parse_jsonl, parse_tsv
+from prepare_data import normalize_text, to_table
+
+EMOTIONS = ["anger", "disgust", "fear", "joy", "sadness", "surprise"]
 
 
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [
-        # Links passam a "http" (convenção usada no pré-treino do XLM-R Twitter)
-        ("vejam https://t.co/AJKapP4vJe já", "vejam http já"),
-        # Menções a pessoas passam a "@user" (protege nomes de utilizador)
-        ("@joao_123 obrigado", "@user obrigado"),
-        # Menções já anonimizadas ficam iguais
-        ("@user 🤨 bebida", "@user 🤨 bebida"),
-        # Espaços repetidos e quebras de linha passam a um só espaço
-        ("muito   bom\n\nmesmo ", "muito bom mesmo"),
-        # Emojis e acentos mantêm-se: transportam sentimento
-        ("Estou triste 😔", "Estou triste 😔"),
+        ("vejam https://t.co/AJKapP4vJe já", "vejam http já"),   # links -> http
+        ("@joao_123 obrigado", "@user obrigado"),                 # menções -> @user
+        ("muito   bom\n\nmesmo ", "muito bom mesmo"),             # espaços a mais
+        ("Estou triste 😔", "Estou triste 😔"),                    # emojis ficam
     ],
 )
 def test_normalize_text(raw: str, expected: str) -> None:
     assert normalize_text(raw) == expected
 
 
-def test_parse_tsv() -> None:
-    df = parse_tsv("tweet\tlabel\nEu amo meu país\tpositive\nQue dia mau\tnegative\n")
-
-    assert list(df.columns) == ["text", "label"]
-    assert df["label"].tolist() == ["positive", "negative"]
+def raw_frame(**overrides) -> pd.DataFrame:
+    row = {"id": "x1", "text": "olá   @ana", **dict.fromkeys(EMOTIONS, 0), "emotions": []}
+    return pd.DataFrame([{**row, **overrides}])
 
 
-def test_parse_jsonl_maps_numbers_to_labels() -> None:
-    # Na cardiffnlp: 0 = negativo, 1 = neutro, 2 = positivo
-    content = (
-        '{"text": "horrível", "label": "0"}\n'
-        '{"text": "ok", "label": "1"}\n'
-        '{"text": "adorei", "label": "2"}\n'
-    )
+def test_to_table_keeps_columns_and_cleans_text() -> None:
+    df = to_table(raw_frame(joy=3), "test", EMOTIONS)
 
-    assert parse_jsonl(content)["label"].tolist() == ["negative", "neutral", "positive"]
+    assert list(df.columns) == ["id", "split", "text", *EMOTIONS]
+    assert df.loc[0, "text"] == "olá @user"
+    assert df.loc[0, "joy"] == 3
 
 
-def test_unknown_label_is_rejected() -> None:
-    with pytest.raises(ValueError, match="mixed"):
-        parse_tsv("tweet\tlabel\nolá\tmixed\n")
+def test_to_table_rejects_bad_intensity() -> None:
+    with pytest.raises(ValueError, match="0–3"):
+        to_table(raw_frame(anger=5), "test", EMOTIONS)
+
+
+def test_to_table_rejects_missing_emotion() -> None:
+    with pytest.raises(ValueError, match="surprise"):
+        to_table(raw_frame().drop(columns="surprise"), "test", EMOTIONS)

@@ -5,7 +5,6 @@ from streamlit.testing.v1 import AppTest
 
 from analysis import (
     analyze_texts,
-    co_occurrence,
     compare_presence,
     dominant,
     dominant_counts,
@@ -73,9 +72,6 @@ def test_chart_tables() -> None:
 
     counts = dominant_counts(df, EMOTIONS, NAMES).set_index("emoção")["textos"]
     assert counts["raiva"] == 2 and counts["sem emoção"] == 1
-
-    co = co_occurrence(df, EMOTIONS, NAMES).set_index(["emoção", "também tem"])["%"]
-    assert co[("raiva", "raiva")] == 100.0 and co[("raiva", "alegria")] == 0.0
 
     both = compare_presence({"A": df, "B": df[["anger"]]}, EMOTIONS, NAMES)
     assert len(both) == len(EMOTIONS) + 1   # a fonte B só tem raiva

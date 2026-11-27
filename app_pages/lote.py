@@ -8,7 +8,6 @@ from analysis import (
     POLARITIES,
     POLARITY_COLORS,
     analyze_texts,
-    compare_presence,
     dominant,
     net_sentiment_score,
     parse_upload,
@@ -18,19 +17,15 @@ from analysis import (
     with_polarity,
 )
 from ui import (
-    DATASET_NAMES,
     bar_list_height,
     card,
     donut,
     emotion_bars,
     get_config,
-    get_dataset,
-    grouped_bars,
     intensity_columns,
     kpi_row,
     llm_intensities,
     page_header,
-    polarity_stack,
     show,
 )
 
@@ -39,32 +34,21 @@ emotions, names = cfg["emotions"], cfg["emotion_names"]
 limit = cfg["app"]["max_texts"]
 
 page_header("Analisar vários textos",
-            "Cola textos, carrega um ficheiro ou usa uma amostra do BRIGHTER, e vê o retrato emocional do conjunto.")
+            "Cola textos ou carrega um ficheiro, e vê o retrato emocional do conjunto.")
 st.space("small")
 
 with card("input"):
-    source = st.segmented_control("De onde vêm os textos", ["Colar", "Ficheiro", "Amostra do BRIGHTER"],
+    source = st.segmented_control("De onde vêm os textos", ["Colar", "Ficheiro"],
                                   default="Colar", required=True, key="lote_origem")
-    texts, gold = [], None
+    texts = []
     if source == "Colar":
         raw = st.text_area("Textos, um por linha", value="\n".join(EXAMPLES), height=170, key="lote_texto")
         texts = split_lines(raw, limit)
-    elif source == "Ficheiro":
+    else:
         upload = st.file_uploader("Ficheiro .csv (coluna \"text\" ou a primeira) ou .txt (um texto por linha)",
                                   type=["csv", "txt"], key="lote_ficheiro")
         if upload is not None:
             texts = parse_upload(upload.name, upload.getvalue(), limit)
-    else:
-        with st.container(horizontal=True, vertical_alignment="bottom"):
-            name = st.segmented_control("Conjunto", list(DATASET_NAMES), format_func=DATASET_NAMES.get,
-                                        default="mz", required=True, key="lote_conjunto")
-            n = st.slider("Quantos textos", 10, 100, 30, step=10, key="lote_n")
-        data = get_dataset(name)
-        if data is None:
-            st.warning("Corre primeiro `uv run python prepare_data.py`.", title="Faltam os dados")
-        else:
-            gold = data.sample(n, random_state=7).reset_index(drop=True)
-            texts = gold["text"].tolist()
     with st.container(horizontal=True, vertical_alignment="center"):
         clicked = st.button("Analisar", type="primary", icon=":material/insights:", key="lote_analisar",
                             disabled=not texts)
@@ -81,13 +65,12 @@ if clicked:
                  title="O LLM local não respondeu", icon=":material/cloud_off:")
         st.stop()
     bar.empty()
-    st.session_state.lote_resultado = {"df": df, "gold": gold}
+    st.session_state.lote_resultado = df
 
-result = st.session_state.get("lote_resultado")
-if not result:
+df = st.session_state.get("lote_resultado")
+if df is None:
     st.stop()
 
-df, gold = result["df"], result["gold"]
 df = with_polarity(df, emotions)
 s = summarize(df, emotions)
 dom = s["dominant"]
@@ -105,8 +88,8 @@ kpi_row([
 if s["invalid"]:
     st.warning(f"{s['invalid']} textos sem resposta válida do LLM (contam como sem emoção).")
 
-views = ["Resumo", "Exemplos", "Tabela", *(["vs. anotadores"] if gold is not None else [])]
-icons = {"Resumo": "donut_large", "Exemplos": "format_quote", "Tabela": "table", "vs. anotadores": "compare_arrows"}
+views = ["Resumo", "Exemplos", "Tabela"]
+icons = {"Resumo": "donut_large", "Exemplos": "format_quote", "Tabela": "table"}
 tabs = dict(zip(views, st.tabs([f":material/{icons[v]}: {v}" for v in views], key="lote_vista",
                                on_change="rerun")))
 
@@ -158,31 +141,3 @@ if tabs["Tabela"].open:
         st.download_button("Descarregar CSV", table.to_csv(index=False).encode("utf-8"),
                            file_name="emocoes.csv", mime="text/csv", icon=":material/download:")
 
-if gold is not None and tabs["vs. anotadores"].open:
-    with tabs["vs. anotadores"]:
-        # Sem intensidades nos anotadores (Moçambique), o LLM passa a 0/1 para a mesma regra
-        has_intensity = int(gold[emotions].max().max()) > 1
-        llm_view = df[emotions] if has_intensity else (df[emotions] > 0).astype(int)
-        gold_pol = with_polarity(gold[emotions], emotions)["polaridade"]
-        llm_pol = with_polarity(llm_view, emotions)["polaridade"]
-        left, right = st.columns(2, gap="medium")
-        with left, card("vs_emocoes"):
-            st.markdown("**Em quantos textos aparece cada emoção**")
-            presence = compare_presence({"Anotadores": gold, "Qwen (LLM)": df}, emotions, names)
-            wide = presence.pivot(index="emoção", columns="fonte", values="textos").reindex(
-                [names[e] for e in emotions]).reset_index().round(1)
-            show(grouped_bars(wide, "emoção", ["Anotadores", "Qwen (LLM)"]), height=320,
-                 alt="Percentagem de textos com cada emoção segundo os anotadores e o LLM")
-        with right, card("vs_polaridade"):
-            st.markdown("**Polaridade**")
-            share = {src: {p: float((pol == p).mean()) for p in POLARITIES}
-                     for src, pol in {"Anotadores": gold_pol, "Qwen (LLM)": llm_pol}.items()}
-            show(polarity_stack(share), height=170, alt="Polaridade segundo os anotadores e o LLM")
-            kpi_row([
-                {"label": "NSS anotadores", "value": f"{net_sentiment_score(gold_pol):+.0f}"},
-                {"label": "NSS do LLM", "value": f"{net_sentiment_score(llm_pol):+.0f}"},
-                {"label": "Polaridade igual", "value":
-                    f"{100 * (gold_pol.to_numpy() == llm_pol.to_numpy()).mean():.0f}%"},
-            ], group="nss")
-        st.caption(f"Amostra de {len(gold)} textos de teste do BRIGHTER "
-                   f"({'intensidades 0–3' if has_intensity else 'emoções presentes ou ausentes'}).")

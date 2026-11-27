@@ -42,3 +42,14 @@ def test_to_table_rejects_bad_intensity() -> None:
 def test_to_table_rejects_missing_emotion() -> None:
     with pytest.raises(ValueError, match="surprise"):
         to_table(raw_frame().drop(columns="surprise"), "test", EMOTIONS)
+
+
+def test_old_data_file_is_reported(tmp_path) -> None:
+    # Um data/*.csv de outra versão (sem colunas de emoções) dá um erro claro, não um KeyError
+    from common import load_dataset
+
+    (tmp_path / "mz.csv").write_text("text,label,split\nolá,positive,test\n", encoding="utf-8")
+    cfg = {"paths": {"data": str(tmp_path)}, "emotions": EMOTIONS}
+
+    with pytest.raises(ValueError, match="prepare_data.py"):
+        load_dataset(cfg, "mz", "test")

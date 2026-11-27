@@ -54,7 +54,7 @@ def llm_intensities(text: str) -> dict[str, int] | None:
 def get_dataset(name: str, split: str = "test") -> pd.DataFrame | None:
     try:
         return load_dataset(get_config(), name, split)
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError):   # dados em falta ou de outra versão
         return None
 
 
@@ -76,7 +76,7 @@ def get_metrics() -> list[dict[str, Any]] | None:
 
 _STAGGER = "\n".join(
     f".st-key-card_{group}_{i} {{ animation-delay: {0.07 * i:.2f}s; }}"
-    for group in ("kpi", "tile", "insight", "feature") for i in range(1, 6))
+    for group in ("kpi", "tile", "feature") for i in range(1, 6))
 
 CSS = """
 <style>

@@ -32,6 +32,10 @@ def load_dataset(cfg: dict[str, Any], name: str, split: str) -> pd.DataFrame:
         raise FileNotFoundError(f"Falta {path}. Corre primeiro: uv run python prepare_data.py")
     # keep_default_na=False: um texto que diga só "NA" continua a ser texto
     df = pd.read_csv(path, keep_default_na=False)
+    missing = [c for c in ["id", "split", "text", *cfg["emotions"]] if c not in df.columns]
+    if missing:
+        raise ValueError(f"{path} é de outra versão (faltam {missing}). "
+                         "Corre de novo: uv run python prepare_data.py")
     return df[df["split"] == split].reset_index(drop=True)
 
 

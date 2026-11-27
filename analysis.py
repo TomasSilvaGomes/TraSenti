@@ -179,18 +179,6 @@ def dominant_counts(df: pd.DataFrame, emotions: list[str], names: dict[str, str]
     return pd.DataFrame({"emoção": order, "textos": [int(counts.get(o, 0)) for o in order]})
 
 
-def co_occurrence(df: pd.DataFrame, emotions: list[str], names: dict[str, str]) -> pd.DataFrame:
-    """Em % dos textos com a emoção da linha, quantos têm também a emoção da coluna."""
-    present = df[emotions] > 0
-    rows = []
-    for a in emotions:
-        base = present[a]
-        for b in emotions:
-            share = float(present.loc[base, b].mean()) if base.any() else 0.0
-            rows.append({"emoção": names[a], "também tem": names[b], "%": 100 * share})
-    return pd.DataFrame(rows)
-
-
 def compare_presence(sources: dict[str, pd.DataFrame], emotions: list[str],
                      names: dict[str, str]) -> pd.DataFrame:
     """% de textos com cada emoção segundo várias fontes (por ex. anotadores vs. LLM)."""

@@ -22,9 +22,7 @@ from ui import (
 cfg = get_config()
 emotions, names = cfg["emotions"], cfg["emotion_names"]
 
-page_header("Que emoções há neste texto?",
-            "Escreve uma frase em português. Um modelo de linguagem a correr **nesta máquina** diz que "
-            "emoções sente nela e com que força, de 0 a 3.", hero=True)
+page_header("Que emoções há neste texto?", "Escreve uma frase em português. ", hero=True)
 st.space("small")
 
 if "texto_input" not in st.session_state:
@@ -38,12 +36,23 @@ def use_example() -> None:
 
 
 with card("input"):
-    text = st.text_area("Texto", key="texto_input", height=96, label_visibility="collapsed",
-                        placeholder="Escreve ou cola um texto em português…")
-    st.pills("Ou experimenta um exemplo", list(range(len(EXAMPLES))), key="texto_exemplo",
-             format_func=lambda i: EXAMPLES[i][:34] + "…", on_change=use_example)
-    clicked = st.button("Analisar emoções", type="primary", icon=":material/auto_awesome:",
-                        key="texto_analisar")
+    text = st.text_area(
+        "Texto",
+        key="texto_input",
+        height=96,
+        label_visibility="collapsed",
+        placeholder="Escreve ou cola um texto em português…",
+    )
+    st.pills(
+        "Ou experimenta um exemplo",
+        list(range(len(EXAMPLES))),
+        key="texto_exemplo",
+        format_func=lambda i: EXAMPLES[i][:34] + "…",
+        on_change=use_example,
+    )
+    clicked = st.button(
+        "Analisar emoções", type="primary", icon=":material/auto_awesome:", key="texto_analisar"
+    )
 
 if clicked:
     if not text.strip():
@@ -53,8 +62,11 @@ if clicked:
             try:
                 values = llm_intensities(text)
             except OSError:
-                st.error("Abre a app Ollama (ou corre `ollama serve`) e tenta outra vez.",
-                         title="O LLM local não respondeu", icon=":material/cloud_off:")
+                st.error(
+                    "Abre a app Ollama (ou corre `ollama serve`) e tenta outra vez.",
+                    title="O LLM local não respondeu",
+                    icon=":material/cloud_off:",
+                )
                 st.stop()
         st.session_state.texto_resultado = {"text": text, "values": values}
 
@@ -75,8 +87,7 @@ if not result:
 
 values = result["values"]
 if values is None:
-    st.warning("O LLM não deu uma resposta válida para este texto. Tenta reformular.",
-               icon=":material/help:")
+    st.warning("O LLM não deu uma resposta válida para este texto. Tenta reformular.", icon=":material/help:")
     st.stop()
 
 row = pd.Series(values)
@@ -93,26 +104,43 @@ with left, card("result"):
         st.markdown(f"## :material/{icon}: {names[top].capitalize() if top else 'Sem emoção clara'}")
     with st.container(horizontal=True, gap="small"):
         st.badge(pol.capitalize(), color=POLARITY_BADGES[pol], icon=":material/balance:")
-        st.badge(f"{sum(v > 0 for v in values.values())} emoções presentes", color="gray",
-                 icon=":material/layers:")
-    show(gauge(mag, 3, f"magnitude · {LEVEL_NAMES[mag]}", color), height=210,
-         alt=f"Magnitude emocional {mag} de 3 ({LEVEL_NAMES[mag]})")
+        st.badge(
+            f"{sum(v > 0 for v in values.values())} emoções presentes", color="gray", icon=":material/layers:"
+        )
+    show(
+        gauge(mag, 3, f"magnitude · {LEVEL_NAMES[mag]}", color),
+        height=210,
+        alt=f"Magnitude emocional {mag} de 3 ({LEVEL_NAMES[mag]})",
+    )
     st.caption(f"“{result['text']}”")
 
 with right, card("bars"):
     st.markdown("**Intensidade de cada emoção**")
-    show(emotion_bars({e: values[e] for e in emotions}, names, emotions, 3, sort=False,
-                      label=lambda v: LEVEL_NAMES[int(v)]),
-         height=bar_list_height(len(emotions)), alt="Intensidade de 0 a 3 de cada emoção no texto")
+    show(
+        emotion_bars(
+            {e: values[e] for e in emotions},
+            names,
+            emotions,
+            3,
+            sort=False,
+            label=lambda v: LEVEL_NAMES[int(v)],
+        ),
+        height=bar_list_height(len(emotions)),
+        alt="Intensidade de 0 a 3 de cada emoção no texto",
+    )
     st.caption("Escala de 0 (ausente) a 3 (alta).")
 
 # O XLM-EMO só corre quando se abre a secção (carregá-lo leva alguns segundos)
-second = st.expander("Segunda opinião: XLM-EMO", icon=":material/psychology_alt:", key="texto_xlm",
-                     on_change="rerun")
+second = st.expander(
+    "Segunda opinião: XLM-EMO", icon=":material/psychology_alt:", key="texto_xlm", on_change="rerun"
+)
 if second.open:
     with second:
         st.caption("Um modelo mais pequeno, treinado em tweets. Só conhece 4 emoções e escolhe sempre uma.")
         probs = get_encoder().predict_proba([normalize_text(result["text"])]).iloc[0]
         known = [e for e in emotions if e in probs.index]
-        show(emotion_bars({e: 100 * float(probs[e]) for e in known}, names, known, 100),
-             height=bar_list_height(len(known)), alt="Confiança do XLM-EMO em cada uma das suas 4 emoções")
+        show(
+            emotion_bars({e: 100 * float(probs[e]) for e in known}, names, known, 100),
+            height=bar_list_height(len(known)),
+            alt="Confiança do XLM-EMO em cada uma das suas 4 emoções",
+        )

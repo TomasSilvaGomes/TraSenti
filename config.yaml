@@ -34,7 +34,7 @@ encoder:
   folder: xlm_emo_t
   batch_size: 64
   max_length: 128
-  # O XLM-EMO escolhe sempre uma emoção. Só a conta como presente se a confiança chegar ao limiar;
+  # O XLM-EMO escolhe sempre uma emoção. Só a conta como presente se a confiança chegar ao limiar
   thresholds: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 
 # Modelo 2: LLM locais servidos pelo Ollama zero-shot: 6 emoções + intensidade
@@ -54,8 +54,7 @@ app:
 
 # --- Estudo complementar: PT-BR vs PT-PT ------------------------------------------------------
 
-# Quantos textos do teste entram no estudo (amostra aleatória fixa pela semente).
-# null = os 2 226 todos (≈4× mais tempo).
+# Quantos textos do teste entram no estudo (amostra aleatória fixa pela semente)
 sample: 800
 
 # As duas variedades comparadas
@@ -71,7 +70,6 @@ localize:
   max_ratio: 2.0
 
 # Identificador de variedade: diz se um texto é PT-PT ou PT-BR (Sousa et al., AAAI 2025).
-# Confirma se a adaptação ficou mesmo em português de Portugal (no estudo e na app).
 variety_id:
   repo: liaad/PtVId
   revision: 3485959d09b58b07f6aa7d36327e6cffbffe54b1

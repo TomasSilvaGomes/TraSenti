@@ -1,0 +1,19 @@
+\begin{table}[ht]
+\centering
+\caption{Efeito de dizer a variedade ao LLM: macro-F1 com a pergunta neutra e com a pergunta que indica a variedade.}
+\label{tab:tabela_pergunta}
+\begin{tabular}{lllrrrll}
+\toprule
+Pares & Modelo & Variedade & Macro-F1 neutro & Macro-F1 variedade & Diferença & IC 95\% & Significativa \\
+\midrule
+Alterados & Qwen & PT-BR & 0.480 & 0.483 & +0.003 & [-0.012, +0.017] & não \\
+Alterados & Qwen & PT-PT & 0.492 & 0.496 & +0.004 & [-0.013, +0.021] & não \\
+Alterados & AMALIA & PT-BR & 0.452 & 0.452 & +0.000 & [-0.008, +0.009] & não \\
+Alterados & AMALIA & PT-PT & 0.451 & 0.438 & -0.013 & [-0.026, -0.001] & sim \\
+Validados (PtVId) & Qwen & PT-BR & 0.423 & 0.408 & -0.015 & [-0.048, +0.012] & não \\
+Validados (PtVId) & Qwen & PT-PT & 0.442 & 0.441 & -0.001 & [-0.039, +0.029] & não \\
+Validados (PtVId) & AMALIA & PT-BR & 0.420 & 0.417 & -0.003 & [-0.020, +0.015] & não \\
+Validados (PtVId) & AMALIA & PT-PT & 0.429 & 0.385 & -0.044 & [-0.076, -0.015] & sim \\
+\bottomrule
+\end{tabular}
+\end{table}

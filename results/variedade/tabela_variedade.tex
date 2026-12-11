@@ -1,0 +1,21 @@
+\begin{table}[ht]
+\centering
+\caption{Macro-F1 da presença das emoções nas duas versões dos mesmos textos (XLM-EMO: 4 emoções; LLM: 6) e diferença PT-PT menos PT-BR, com intervalo de confiança de 95\% (bootstrap emparelhado).}
+\label{tab:tabela_variedade}
+\begin{tabular}{lrllrrrllrr}
+\toprule
+Pares & N & Modelo & Pergunta & Macro-F1 PT-BR & Macro-F1 PT-PT & PT-PT menos PT-BR & IC 95\% & Significativa & Pearson PT-BR & Pearson PT-PT \\
+\midrule
+Alterados & 677 & XLM-EMO & - & 0.571 & 0.583 & +0.012 & [-0.009, +0.035] & não & — & — \\
+Alterados & 677 & Qwen & neutro & 0.480 & 0.492 & +0.012 & [-0.009, +0.033] & não & 0.511 & 0.509 \\
+Alterados & 677 & Qwen & variedade & 0.483 & 0.496 & +0.013 & [-0.006, +0.033] & não & 0.516 & 0.515 \\
+Alterados & 677 & AMALIA & neutro & 0.452 & 0.451 & -0.001 & [-0.022, +0.019] & não & 0.459 & 0.460 \\
+Alterados & 677 & AMALIA & variedade & 0.452 & 0.438 & -0.014 & [-0.040, +0.010] & não & 0.455 & 0.453 \\
+Validados (PtVId) & 254 & XLM-EMO & - & 0.571 & 0.586 & +0.016 & [-0.021, +0.051] & não & — & — \\
+Validados (PtVId) & 254 & Qwen & neutro & 0.423 & 0.442 & +0.019 & [-0.025, +0.061] & não & 0.453 & 0.468 \\
+Validados (PtVId) & 254 & Qwen & variedade & 0.408 & 0.441 & +0.033 & [-0.002, +0.070] & não & 0.445 & 0.466 \\
+Validados (PtVId) & 254 & AMALIA & neutro & 0.420 & 0.429 & +0.009 & [-0.040, +0.058] & não & 0.413 & 0.424 \\
+Validados (PtVId) & 254 & AMALIA & variedade & 0.417 & 0.385 & -0.032 & [-0.083, +0.021] & não & 0.398 & 0.396 \\
+\bottomrule
+\end{tabular}
+\end{table}

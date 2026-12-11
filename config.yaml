@@ -1,17 +1,17 @@
-# Configuração central do projeto.
-# Para mudar dados, modelos ou caminhos, muda aqui e não no código.
+# TP_NLP: configuração central. Para mudar dados, modelos ou caminhos, muda aqui e não no código.
 
 seed: 42
 
-# Pastas (relativas à pasta do projeto). data/ e models/ não vão para o git nem para o .zip.
+# Pastas (relativas à pasta do projeto).
 paths:
-  data: data        # textos limpos: mz.csv e br.csv
-  models: models    # modelos descarregados
-  results: results  # métricas, previsões, tabelas e figuras (vão para o relatório)
+  data: data                       # br.csv (BRIGHTER) e pares.csv (os pares PT-BR / PT-PT do estudo)
+  models: modelos/pesos            # XLM-EMO e PtVId descarregados
+  results: results                 # avaliação principal 
+  study: results/variedade         # estudo PT-BR vs PT-PT 
 
 # As seis emoções do BRIGHTER, sempre por esta ordem
 emotions: [anger, disgust, fear, joy, sadness, surprise]
-emotion_names:      # nomes mostrados na app, nas tabelas e nas figuras
+emotion_names:      
   anger: raiva
   disgust: nojo
   fear: medo
@@ -19,45 +19,66 @@ emotion_names:      # nomes mostrados na app, nas tabelas e nas figuras
   sadness: tristeza
   surprise: surpresa
 
-# Dados: BRIGHTER (SemEval-2025 Task 11, CC-BY 4.0), versões fixas para ser reproduzível.
-# Só se usam as partições dev (para escolher o limiar do XLM-EMO) e test (para avaliar).
+# Dados: BRIGHTER do Brasil
 datasets:
-  mz:
-    description: Títulos de notícias em português de Moçambique
-    repo: brighter-dataset/BRIGHTER-emotion-categories
-    revision: 419566ac8f46f951b51584be36c13e5363008144
-    folder: ptmz
-    has_intensity: false   # cada emoção vem como 0 (ausente) ou 1 (presente)
   br:
     description: Publicações em redes sociais em português do Brasil
     repo: brighter-dataset/BRIGHTER-emotion-intensities
     revision: 08a5d61d3fc33036f97c8c76a61ff8d6f02f5157
     folder: ptbr
-    has_intensity: true    # cada emoção vem com intensidade 0, 1, 2 ou 3
 
 splits: [dev, test]
 
-# Modelo 1: XLM-EMO, um XLM-R de Twitter já treinado para 4 emoções (não é treinado aqui)
+# Modelo 1: XLM-EMO, um XLM-R de Twitter já treinado para 4 emoções
 encoder:
   repo: MilaNLProc/xlm-emo-t
   revision: a6ee7c9fad08d60204e7ae437d41d392381496f0
   folder: xlm_emo_t
   batch_size: 64
   max_length: 128
-  # O XLM-EMO escolhe sempre uma emoção. Só a conta como presente se a confiança
-  # chegar ao limiar; o limiar escolhe-se na partição dev de cada conjunto.
+  # O XLM-EMO escolhe sempre uma emoção. Só a conta como presente se a confiança chegar ao limiar;
   thresholds: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 
-# Modelo 2: LLM local servido pelo Ollama, sem exemplos (zero-shot): 6 emoções + intensidade
+# Modelo 2: LLM locais servidos pelo Ollama zero-shot: 6 emoções + intensidade
 llm:
-  ollama_model: qwen3-vl:8b-instruct     # o LLM principal (é o que a app usa)
-  other_models:                          # outros LLM avaliados em run.py com o mesmo prompt
-    amalia: hf.co/duarteocarmo/AMALIA-9B-0626-DPO-GGUF:Q4_K_M   # LLM português (PT-PT), 9B, Apache-2.0
-  host: http://127.0.0.1:11434   # só são aceites endereços da própria máquina
-  temperature: 0                 # 0 = respostas sempre iguais para a mesma pergunta
-  timeout: 120                   # segundos à espera de cada resposta
+  host: http://127.0.0.1:11434   
+  temperature: 0                 
+  timeout: 120                   
+  main: qwen                     # o LLM que a app usa para as emoções
+  models:
+    qwen: qwen3-vl:8b-instruct                                  
+    amalia: hf.co/duarteocarmo/AMALIA-9B-0626-DPO-GGUF:Q4_K_M   
+  prompts: [neutro, variedade]
 
-# Aplicação (streamlit_app.py; servidor e tema em .streamlit/config.toml)
 app:
-  max_texts: 300     # máximo de textos por análise em lote
+  max_texts: 300     
   examples_per_emotion: 3
+
+# --- Estudo complementar: PT-BR vs PT-PT ------------------------------------------------------
+
+# Quantos textos do teste entram no estudo (amostra aleatória fixa pela semente).
+# null = os 2 226 todos (≈4× mais tempo).
+sample: 800
+
+# As duas variedades comparadas
+varieties:
+  br: português do Brasil
+  pt: português de Portugal
+
+# Adaptação PT-BR -> PT-PT, feita por um LLM português
+localize:
+  model: hf.co/duarteocarmo/AMALIA-9B-0626-DPO-GGUF:Q4_K_M
+  max_tokens: 400          
+  min_ratio: 0.5           
+  max_ratio: 2.0
+
+# Identificador de variedade: diz se um texto é PT-PT ou PT-BR (Sousa et al., AAAI 2025).
+# Confirma se a adaptação ficou mesmo em português de Portugal (no estudo e na app).
+variety_id:
+  repo: liaad/PtVId
+  revision: 3485959d09b58b07f6aa7d36327e6cffbffe54b1
+  folder: ptvid
+  batch_size: 32
+  max_length: 256
+
+review_size: 50

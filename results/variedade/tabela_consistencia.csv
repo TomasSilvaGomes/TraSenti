@@ -1,0 +1,11 @@
+Pares,Modelo,Pergunta,Mesmas emoções,Mesmas intensidades,Emoções/texto PT-BR,Emoções/texto PT-PT
+Alterados,XLM-EMO,-,87.1%,—,0.85,0.84
+Alterados,Qwen,neutro,71.6%,57.5%,1.68,1.66
+Alterados,Qwen,variedade,75.0%,60.0%,1.57,1.55
+Alterados,AMALIA,neutro,75.8%,66.5%,1.17,1.16
+Alterados,AMALIA,variedade,72.7%,62.8%,1.19,1.13
+Validados (PtVId),XLM-EMO,-,84.6%,—,0.83,0.82
+Validados (PtVId),Qwen,neutro,65.4%,50.8%,1.70,1.70
+Validados (PtVId),Qwen,variedade,70.9%,54.3%,1.59,1.59
+Validados (PtVId),AMALIA,neutro,72.0%,64.6%,1.18,1.14
+Validados (PtVId),AMALIA,variedade,68.9%,60.6%,1.19,1.11

@@ -1,17 +1,14 @@
 \begin{table}[ht]
 \centering
-\caption{Resultados no teste (macro-F1 da presença das emoções e Pearson médio da intensidade).}
+\caption{Resultados nos 2226 textos de teste do BRIGHTER do Brasil: macro-F1 da presença das emoções, Pearson médio da intensidade, accuracy da polaridade derivada das emoções e magnitude média prevista (0 a 3; nos anotadores é 1.09).}
 \label{tab:tabela_principal}
-\begin{tabular}{llrrr}
+\begin{tabular}{lrrrrr}
 \toprule
-Conjunto & Modelo & Macro-F1 (4 emoções) & Macro-F1 (6 emoções) & Pearson intensidade \\
+Modelo & Macro-F1 (4 emoções) & Macro-F1 (6 emoções) & Pearson intensidade & Accuracy polaridade & Magnitude média \\
 \midrule
-Moçambique & XLM-EMO & 0.354 & — & — \\
-Moçambique & Qwen & 0.418 & 0.354 & — \\
-Moçambique & AMALIA & 0.313 & 0.294 & — \\
-Brasil & XLM-EMO & 0.575 & — & — \\
-Brasil & Qwen & 0.617 & 0.491 & 0.513 \\
-Brasil & AMALIA & 0.579 & 0.465 & 0.484 \\
+XLM-EMO & 0.574 & — & — & 0.631 & 0.850 \\
+Qwen & 0.608 & 0.487 & 0.514 & 0.631 & 2.358 \\
+AMALIA & 0.574 & 0.462 & 0.481 & 0.670 & 1.103 \\
 \bottomrule
 \end{tabular}
 \end{table}

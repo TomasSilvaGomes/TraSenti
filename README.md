@@ -1,199 +1,96 @@
-# SentiMZ
+<h1 align="center">TraSenti</h1>
 
-**O SentiMZ reconhece que emoções há num texto em português de Moçambique ou do Brasil, e com que intensidade, usando modelos de linguagem que correm todos nesta máquina, sem APIs externas.** (Trabalho Final de CLN)
+<p align="center"><b>Emoções para multilingua e tradução para textos em português</b>
+
+![O ecrã inicial do TraSenti: os dois modos, a barra para escrever e quatro exemplos](imagens/app.jpg)
+
+## Sobre o projeto
+
+O TraSenti é uma app com dois modos:
+
+- **Análise de sentimentos.** Recebe um texto ou vários (um por linha, ou num ficheiro .csv ou .txt). Mostra as seis emoções do BRIGHTER (raiva, nojo, medo, alegria, tristeza e surpresa), cada uma com a intensidade de 0 a 3, e também a polaridade e a magnitude. Com vários textos, mostra ainda o Net Sentiment Score.
+- **Tradução Brasil → Portugal.** O AMALIA e o Qwen adaptam um texto do Brasil para português de Portugal, e o PtVId diz em que variedade ficou cada versão.
+
+A app só aceita textos em português e, no modo de tradução, só textos do Brasil. Os palavrões aparecem mascarados no ecrã.
+
+O projeto inclui também dois estudos:
+
+- **Avaliação:** mede se os modelos reconhecem as emoções em 2 226 textos do Brasil anotados por pessoas.
+- **PT-BR vs PT-PT:** o AMALIA reescreveu 800 desses textos em português de Portugal, com as mesmas anotações. As duas versões diferem só na variedade, e os modelos são avaliados em ambas.
+
+Principais resultados:
+
+- **O Qwen é o modelo que melhor reconhece as emoções**, por isso é o que a app usa. Tem macro-F1 de 0,608 nas 4 emoções comuns aos três modelos e de 0,487 nas 6, mas deteta emoções a mais e exagera a intensidade.
+- **A variedade, sozinha, não muda a nota.** A diferença de macro-F1 entre PT-PT e PT-BR vai de −0,001 a +0,012 e não é significativa em nenhum modelo.
+- **O LLM português não faz melhor em PT-PT:** o AMALIA tem macro-F1 de 0,451 nesses textos e o Qwen de 0,492.
 
 ## Arquitetura
 
-O projeto tem duas partes que partilham os mesmos modelos: a **experiência** (`run.py`), que mede quão bem os modelos acertam nos textos anotados do BRIGHTER, e a **app** (`streamlit_app.py`), que os usa em textos novos e mostra os resultados da experiência.
+Tudo corre no computador. Os LLM correm no Ollama, que só aceita pedidos locais. Só é preciso Internet na primeira vez, para descarregar os dados e os modelos.
 
-```mermaid
-flowchart LR
-    HF[("BRIGHTER e XLM-EMO<br/>Hugging Face<br/>(só na preparação)")] -->|prepare_data.py| D[data/<br/>mz.csv · br.csv]
-    HF -->|download_models.py| M[models/<br/>XLM-EMO]
-    O[("Ollama<br/>127.0.0.1:11434<br/>Qwen · AMALIA")]
+![Arquitetura em quatro fases (fontes, preparação, modelos, resultados): o texto do utilizador passa pelo filtro de português e os dados do BRIGHTER, com 800 textos em PT-PT escritos pelo AMALIA, vão para os quatro modelos, servidos neste computador pelo Ollama; daí saem as respostas para a app e as previsões para os estudos](imagens/arquitetura_trasenti.png)
 
-    D --> R[run.py<br/>a experiência]
-    M --> R
-    O --> R
-    R -->|evaluate.py| RES[results/<br/>métricas · tabelas · figuras]
+Na raiz estão o arranque (`trasenti.sh`), a entrada da app (`streamlit_app.py`) e a configuração (`config.yaml`). O resto do código está organizado em pastas, uma por tema:
 
-    D --> APP[streamlit_app.py<br/>+ app_pages/]
-    M --> APP
-    O --> APP
-    RES --> APP
-```
-
-| Modelo | O que é | Emoções | Intensidade | Como se usa |
-|---|---|---|---|---|
-| **XLM-EMO** | `MilaNLProc/xlm-emo-t`, um XLM-R de Twitter (278M) | 4: raiva, medo, alegria, tristeza | não | inferência; o limiar de confiança é escolhido na partição dev |
-| **Qwen** (LLM principal) | `qwen3-vl:8b-instruct` via Ollama | 6: + nojo e surpresa | sim, 0–3 | zero-shot, resposta em JSON validado por esquema |
-| **AMALIA** (só comparação) | `AMALIA-9B-0626-DPO`, LLM português PT-PT (Apache-2.0) | 6 | sim, 0–3 | o mesmo prompt do Qwen |
-
-Nenhum modelo é treinado neste projeto. A app usa o Qwen e mostra o XLM-EMO como segunda opinião.
-
-| Ficheiro | Para que serve |
+| Pasta | O que tem |
 |---|---|
-| `launch.sh` | Prepara o que faltar (bibliotecas, dados, modelos, Ollama) e abre a app |
-| `config.yaml` | Toda a configuração: dados e versões, modelos, emoções, app |
-| `common.py` | Peças partilhadas: ler a configuração, caminhos, GPU/CPU |
-| `prepare_data.py` | Descarrega e limpa o BRIGHTER → `data/` |
-| `download_models.py` | Descarrega o XLM-EMO → `models/` e confirma o LLM no Ollama |
-| `encoder.py` | XLM-EMO: probabilidades e passagem a presença com limiar |
-| `llm.py` | Cliente do LLM local; só aceita endereços da própria máquina |
-| `evaluate.py` | Métricas e tabelas LaTeX |
-| `run.py` | A experiência: avalia os modelos e grava `results/` |
-| `streamlit_app.py` | A app (Streamlit): navegação entre as 4 páginas |
-| `app_pages/` | As páginas: `texto.py`, `lote.py`, `dados.py`, `avaliacao.py` |
-| `analysis.py` | Lógica da app sem interface: ler textos, polaridade, resumos, tabelas para gráficos |
-| `ui.py` | Peças visuais da app: modelos em cache, estilo e gráficos (Apache ECharts) |
-| `.streamlit/config.toml` | Tema da app; sem estatísticas enviadas; só acessível nesta máquina |
-| `tests/` | Testes automáticos (37) |
+| `app/` | A interface: os dois modos, o estilo e o desenho do fundo |
+| `modelos/` | Os quatro modelos e o download dos que não vêm pelo Ollama |
+| `nucleo/` | O que a app e os estudos partilham: configuração, limpeza dos textos, análise das emoções e reescrita em PT-PT |
+| `experiencias/` | Os dois estudos e as métricas |
+| `results/` | Os resultados dos estudos: tabelas, métricas, as respostas de cada modelo a cada texto e as respostas dos LLM guardadas |
+| `tests/` | 68 testes automáticos, que não chamam os modelos |
+| `static/`, `.streamlit/` | A letra Figtree (licença SIL OFL), o desenho do fundo e o tema da app |
 
-## Reprodutibilidade
+## Fontes de dados
 
-### O que está fixado
+- **BRIGHTER, conjunto do Brasil** (SemEval-2025 Task 11, CC BY 4.0): publicações em redes sociais do Brasil, com a intensidade de 0 a 3 de cada uma das seis emoções, anotada por pessoas. Usam-se 200 textos de desenvolvimento, para escolher o limiar do XLM-EMO, e os 2 226 de teste. São descarregados numa versão fixa. A limpeza troca links por `http` e menções por `@user`, junta espaços seguidos e encurta letras repetidas ("kkkkkkkk" passa a "kkk").
+- **Dados gerados por LLM:**
+  - **A versão PT-PT dos 800 textos do estudo**, escrita pelo AMALIA a partir dos originais.
+  - **As respostas do Qwen e do AMALIA** a cada texto dos dois estudos: cerca de 8 500 respostas, guardadas em `results/`. Com elas, os resultados refazem-se sem voltar a chamar os LLM.
+- **Textos escritos na app:** são analisados na hora e não ficam guardados.
 
-- **Dados:** o BRIGHTER é descarregado numa versão (commit) fixa, indicada no `config.yaml`.
-- **Modelos:** o XLM-EMO também tem a versão fixada no `config.yaml`. Os LLM são identificados pela etiqueta do Ollama.
-- **Bibliotecas:** versões exatas no `uv.lock`; o PyTorch é o 2.14 no Mac e no PC.
-- **LLM:** temperatura 0 e semente fixa, por isso a mesma pergunta dá a mesma resposta. As respostas ficam guardadas em `results/llm_raw.jsonl`.
-- **Limite:** em GPU diferentes (MPS ou CUDA) os números podem variar ligeiramente nas últimas casas decimais.
+## Modelos
 
-### Pré-requisitos
+Nenhum modelo foi treinado neste projeto: usam-se tal como foram publicados.
 
-| Ferramenta | Para quê | Instalar |
+| Modelo | O que é | Para que serve |
 |---|---|---|
-| git | clonar o repositório | já vem no macOS; Windows: https://git-scm.com |
-| uv | Python 3.12 e todas as bibliotecas | macOS/Linux: `curl -LsSf https://astral.sh/uv/install.sh \| sh` · Windows: `powershell -c "irm https://astral.sh/uv/install.ps1 \| iex"` |
-| Ollama | servir os LLM localmente | https://ollama.com/download (no Mac também `brew install ollama`) |
+| **Qwen3-VL 8B Instruct** (Ollama) | LLM multilingue, 8B | É o modelo da app: lê as seis emoções e a intensidade sem exemplos (zero-shot) e responde em JSON validado. Também traduz |
+| **AMALIA 9B** (DPO, GGUF Q4_K_M, Ollama) | LLM de português de Portugal, 9B | Reescreve os textos em PT-PT para o estudo e traduz na app. Também foi avaliado nas emoções |
+| **XLM-EMO** | XLM-R treinado em Twitter, 278M | Dá uma segunda opinião na app. Só conhece 4 emoções (raiva, medo, alegria e tristeza) e não dá intensidade |
+| **PtVId** | BERT-large, 334M | Diz se um texto é PT-PT ou PT-BR. Verifica as reescritas do estudo e as traduções da app |
 
-Espaço em disco: cerca de 15 GB (XLM-EMO ≈1 GB, cada LLM ≈6 GB, ambiente Python ≈2 GB).
+Antes de qualquer texto chegar aos modelos, o py3langid, um detetor de língua pequeno, confirma que está em português.
 
-- **Mac (Apple Silicon):** usa a GPU via MPS.
-- **PC com NVIDIA:** o `uv sync` instala o PyTorch com CUDA 13.0. O `nvidia-smi` deve mostrar CUDA 13.0 ou superior.
+## Como usar
 
-**Atalho:** depois do `git clone`, `./launch.sh` faz o passo 1 (só o que falta, sem a AMALIA) e abre a app. Pode correr-se sempre: o que já está feito não se repete. (No Windows, corre-o no Git Bash.)
+É preciso o [uv](https://docs.astral.sh/uv/) e o [Ollama](https://ollama.com).
 
-### 1. Instalar e preparar (precisa de Internet só esta vez)
-
-```bash
-git clone https://github.com/TomasSilvaGomes/sentimz.git
-cd sentimz
-uv sync                                    # cria o .venv com Python 3.12 e as bibliotecas
-uv run python prepare_data.py              # BRIGHTER → data/
-uv run python download_models.py           # XLM-EMO → models/ (e verifica o Ollama)
-ollama pull qwen3-vl:8b-instruct           # LLM principal
-ollama pull hf.co/duarteocarmo/AMALIA-9B-0626-DPO-GGUF:Q4_K_M   # só para a experiência
-```
-
-O Ollama tem de estar a correr: abre a app Ollama ou corre `ollama serve`. Depois disto, tudo funciona sem Internet.
-
-Se não quiseres a AMALIA, apaga a linha `amalia:` em `llm.other_models` no `config.yaml`.
-
-### 2. Verificar (≈1 min)
+Na pasta do projeto:
 
 ```bash
-uv run pytest                        # 37 testes
-uv run python run.py --smoke         # 30 textos por conjunto, não grava nada
-uv run python analysis.py --check    # os dois modelos em 4 frases de exemplo
+./trasenti.sh                # abre a app 
+./trasenti.sh experiencias   # refaz os dois estudos
 ```
 
-### 3. Correr a experiência (≈20 min com GPU)
+O `trasenti.sh` faz o seguinte:
 
-```bash
-uv run python run.py
-```
+- instala as bibliotecas nas versões do `uv.lock`;
+- descarrega o que faltar;
+- liga o Ollama só para este computador;
+- abre a app ou corre os estudos.
 
-Grava em `results/`:
-- `metrics.json` e `predictions_<conjunto>.csv`;
-- as tabelas `dados`, `tabela_principal`, `tabela_emocoes` e `tabela_polaridade`, em `.csv` e `.tex` (com booktabs);
-- as figuras `f1_por_emocao.pdf`, `precisao_recall.pdf`, `prevalencia.pdf`, `polaridade.pdf` e `intensidades.pdf`.
 
-Se for interrompida, continua de onde parou, porque as respostas do LLM ficam em `results/llm_raw.jsonl`.
 
-## A app
+## Links para os modelos e datasets usados
 
-```bash
-./launch.sh                          # prepara o que faltar e abre a app
-uv run streamlit run streamlit_app.py   # ou só abrir, se já está tudo preparado
-```
+**Datasets**
+- BRIGHTER (intensidades das emoções): [huggingface.co/datasets/brighter-dataset/BRIGHTER-emotion-intensities](https://huggingface.co/datasets/brighter-dataset/BRIGHTER-emotion-intensities). Artigo: [BRIGHTER, ACL 2025](https://aclanthology.org/2025.acl-long.436)
 
-Abre em http://127.0.0.1:8501 e só é acessível nesta máquina. O Ollama tem de estar a correr. As páginas **Explorar dados** e **Resultados** precisam de `data/` e `results/`: corre antes o `prepare_data.py` e o `run.py`.
-
-### Como ler o que aparece
-
-**Escala de intensidade** (usada em toda a app): 0 = ausente · 1 = baixa · 2 = moderada · 3 = alta.
-
-**Polaridade**, calculada a partir das emoções:
-- **positivo:** a alegria é a emoção mais forte;
-- **negativo:** a raiva, o nojo, o medo ou a tristeza são mais fortes;
-- **misto:** empate entre os dois lados;
-- **neutro:** não há emoções.
-
-A surpresa não conta para a polaridade, porque pode ser boa ou má.
-
-**Analisar** (página inicial). Escreves um texto e o Qwen responde com:
-- a **emoção dominante**, ou seja, a de maior intensidade;
-- a **polaridade**;
-- a **magnitude**: a intensidade da emoção mais forte, de 0 a 3, mostrada num medidor;
-- uma barra de 0 a 3 para cada uma das seis emoções.
-
-Por baixo aparece o **XLM-EMO como segunda opinião**: a confiança dele em cada uma das suas 4 emoções. Escolhe sempre uma, mesmo que o texto não tenha emoção.
-
-**Vários textos.** Analisa um lote de textos (até 300, cerca de 1 s cada). Podes colá-los ou carregar um `.csv` (coluna `text`) ou `.txt` (um por linha). Mostra:
-- os **números principais**:
-  - textos analisados;
-  - emoção predominante;
-  - **Net Sentiment Score**: % de textos positivos menos % de negativos, de −100 a +100, em que um valor negativo quer dizer mais textos negativos;
-  - magnitude média;
-- **Resumo:** a polaridade dos textos e a percentagem com cada emoção;
-- **Exemplos:** os textos mais intensos de cada emoção;
-- **Tabela:** a intensidade de cada emoção em cada texto, para descarregar.
-
-**Explorar dados.** Os textos de teste do BRIGHTER, com o que os anotadores marcaram:
-- **Emoções:** percentagem de textos com cada emoção;
-- **Anotadores vs. modelos:** a mesma percentagem segundo as pessoas e segundo cada modelo. Uma barra do modelo muito acima da das pessoas quer dizer que o modelo marca essa emoção a mais.
-
-**Resultados.** Por conjunto:
-- **Emoções:**
-  - o macro-F1 de cada modelo (média do F1 das 4 emoções em comum) e a diferença para o XLM-EMO;
-  - o F1 de cada emoção por modelo, de 0 a 1, em que 1 quer dizer que acerta sempre. O XLM-EMO não tem nojo nem surpresa.
-- **Polaridade:** a distribuição da polaridade e o Net Sentiment Score das pessoas e de cada modelo, e a accuracy da polaridade.
-- **Intensidade** (só no Brasil, porque os títulos de Moçambique só dizem se cada emoção está presente):
-  - a magnitude média das pessoas e de cada modelo;
-  - uma matriz da intensidade verdadeira contra a prevista, em que os valores na diagonal são acertos;
-  - a correlação de Pearson.
-
-## Dados e métricas
-
-**Dados:** BRIGHTER (SemEval-2025 Task 11, CC-BY 4.0). Só se usam as partições dev (para escolher o limiar do XLM-EMO) e test (para avaliar).
-
-| Conjunto | Variedade | Textos | Etiquetas |
-|---|---|---|---|
-| `mz` (`ptmz`) | Moçambique, títulos de notícias | 514 dev · 1 552 teste | cada emoção presente ou ausente |
-| `br` (`ptbr`) | Brasil, redes sociais | 200 dev · 2 226 teste | intensidade 0–3 de cada emoção |
-
-**Métricas:**
-- **Emoções** (as da SemEval-2025 Task 11):
-  - F1 da presença de cada emoção e macro-F1 (média entre emoções);
-  - micro-F1, accuracy por decisão e "texto todo certo";
-  - precisão e recall por emoção.
-- **Intensidade:** correlação de Pearson entre a intensidade verdadeira e a prevista (média entre emoções).
-- **Polaridade derivada das emoções:** accuracy e macro-F1; Net Sentiment Score previsto contra o real; magnitude.
-
-O XLM-EMO e o Qwen são comparados nas 4 emoções que têm em comum. O Qwen e a AMALIA são também avaliados nas 6 emoções e na intensidade.
-
-## Resultados principais
-
-Macro-F1 no teste, nas 4 emoções em comum:
-
-| Conjunto | Qwen | XLM-EMO |
-|---|---|---|
-| Moçambique | 0,418 | 0,354 |
-| Brasil | 0,617 | 0,575 |
-
-- **Intensidade no Brasil (Qwen):** Pearson 0,513.
-- **O LLM marca emoções a mais em títulos de notícias:** vê alguma emoção em 97% dos textos, contra 54% segundo os anotadores.
-- **O LLM tende a exagerar a intensidade.**
-
-Os números completos estão em `results/`.
+**Modelos**
+- Qwen3-VL 8B Instruct: [huggingface.co/Qwen/Qwen3-VL-8B-Instruct](https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct), e no Ollama: [ollama.com/library/qwen3-vl](https://ollama.com/library/qwen3-vl)
+- AMALIA: [huggingface.co/amalia-llm](https://huggingface.co/amalia-llm). A versão usada aqui (GGUF Q4_K_M): [huggingface.co/duarteocarmo/AMALIA-9B-0626-DPO-GGUF](https://huggingface.co/duarteocarmo/AMALIA-9B-0626-DPO-GGUF). Relatório técnico: [arXiv 2603.26511](https://arxiv.org/abs/2603.26511)
+- XLM-EMO: [huggingface.co/MilaNLProc/xlm-emo-t](https://huggingface.co/MilaNLProc/xlm-emo-t)
+- PtVId: [huggingface.co/liaad/PtVId](https://huggingface.co/liaad/PtVId)
+- py3langid: [github.com/adbar/py3langid](https://github.com/adbar/py3langid)

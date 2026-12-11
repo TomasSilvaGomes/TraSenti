@@ -1,13 +1,14 @@
 [project]
-name = "sentimz"
-version = "0.2.0"
-description = "Emoções e a sua intensidade em textos em português (Moçambique e Brasil), 100% local (Trabalho Final de CLN)"
+name = "tp-nlp"
+version = "1.0.0"
+description = "TraSenti (TP_NLP): emoções, intensidade e polaridade em textos em português, 100% local, e um estudo PT-BR vs PT-PT (Trabalho Final de CLN)"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "huggingface-hub",
     "matplotlib>=3.11.2",
     "pandas",
+    "py3langid>=0.4.0",  # deteta a língua: a app só aceita textos em português
     "pyarrow",         # lê o BRIGHTER (ficheiros .parquet)
     "pyyaml",
     "scikit-learn",

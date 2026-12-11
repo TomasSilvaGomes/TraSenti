@@ -1,7 +1,4 @@
-Conjunto,Modelo,Macro-F1 (4 emoções),Macro-F1 (6 emoções),Pearson intensidade
-Moçambique,XLM-EMO,0.354,—,—
-Moçambique,Qwen,0.418,0.354,—
-Moçambique,AMALIA,0.313,0.294,—
-Brasil,XLM-EMO,0.575,—,—
-Brasil,Qwen,0.617,0.491,0.513
-Brasil,AMALIA,0.579,0.465,0.484
+Modelo,Macro-F1 (4 emoções),Macro-F1 (6 emoções),Pearson intensidade,Accuracy polaridade,Magnitude média
+XLM-EMO,0.574,—,—,0.631,0.850
+Qwen,0.608,0.487,0.514,0.631,2.358
+AMALIA,0.574,0.462,0.481,0.670,1.103

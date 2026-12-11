@@ -1,5 +1,16 @@
+# Ambiente e caches
 .venv/
 __pycache__/
 
+# Pastas escondidas (editor e assistente de código), menos a configuração da app
+.*/
+!.streamlit/
+
+# Descarregados ou gerados pelo ./trasenti.sh: dados do BRIGHTER e pesos dos modelos
 data/
-models/
+modelos/pesos/
+
+# Só no PC: o relatório, o diário do processo e os gráficos dos resultados
+relatorio/
+docs/
+results/**/*.pdf

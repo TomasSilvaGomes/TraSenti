@@ -3,7 +3,7 @@
 import pandas as pd
 import pytest
 
-from prepare_data import normalize_text, to_table
+from nucleo.prepare_data import normalize_text, to_table
 
 EMOTIONS = ["anger", "disgust", "fear", "joy", "sadness", "surprise"]
 
@@ -46,10 +46,18 @@ def test_to_table_rejects_missing_emotion() -> None:
 
 def test_old_data_file_is_reported(tmp_path) -> None:
     # Um data/*.csv de outra versão (sem colunas de emoções) dá um erro claro, não um KeyError
-    from common import load_dataset
+    from nucleo.common import load_dataset
 
-    (tmp_path / "mz.csv").write_text("text,label,split\nolá,positive,test\n", encoding="utf-8")
+    (tmp_path / "br.csv").write_text("text,label,split\nolá,positive,test\n", encoding="utf-8")
     cfg = {"paths": {"data": str(tmp_path)}, "emotions": EMOTIONS}
 
-    with pytest.raises(ValueError, match="prepare_data.py"):
-        load_dataset(cfg, "mz", "test")
+    with pytest.raises(ValueError, match="nucleo.prepare_data"):
+        load_dataset(cfg, "br", "test")
+
+
+def test_long_letter_repeats_are_squeezed_but_numbers_are_not() -> None:
+    from nucleo.prepare_data import clean_text, squeeze_repeats
+
+    assert squeeze_repeats("kkkkkkkkkk muitoooooo bom!!!! 100000 😂😂😂😂") == "kkk muitooo bom!!!! 100000 😂😂😂😂"
+    assert squeeze_repeats("kkk ahah") == "kkk ahah"
+    assert clean_text("@ana kkkkkkk   https://x.pt") == "@user kkk http"

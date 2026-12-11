@@ -99,7 +99,7 @@ def render_single(result: dict[str, Any], cfg: dict[str, Any]) -> None:
                          on_change="rerun")
     if second.open:
         with second:
-            if "xlm" not in result:   # carregar o XLM-EMO leva alguns segundos (só a primeira vez)
+            if "xlm" not in result:
                 wait = st.empty()
                 wait.html(loader("A pedir a segunda opinião…"))
                 result["xlm"] = get_encoder().predict_proba([clean_text(result["text"])]).iloc[0]

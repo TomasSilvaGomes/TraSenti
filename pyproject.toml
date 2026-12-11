@@ -1,7 +1,7 @@
 [project]
 name = "tp-nlp"
 version = "1.0.0"
-description = "TraSenti (TP_NLP): emoções, intensidade e polaridade em textos em português, 100% local, e um estudo PT-BR vs PT-PT (Trabalho Final de CLN)"
+description = "TraSenti: emoções em textos em português e tradução do Brasil para Portugal, 100% local, com um estudo PT-BR vs PT-PT (Trabalho Final de CLN)"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [

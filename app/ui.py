@@ -1,9 +1,7 @@
 """Peças da app TraSenti partilhadas pelos dois modos: recursos em cache, estilo e gráficos.
 
-O estilo segue uma ideia simples: o ecrã é neutro (cinzentos, um só azul de tinta) e a cor fica para o
-conteúdo: cada emoção tem a sua cor, e a polaridade vai do vermelho (negativa) ao verde (positiva).
-A intensidade de 0 a 3 aparece sempre da mesma forma, três bolinhas cheias até ao nível (`meter`):
-na análise de um texto, na magnitude, nos exemplos e na comparação das versões PT-BR / PT-PT.
+Cada emoção tem a sua cor, e a polaridade vai do vermelho (negativa) ao verde (positiva). A intensidade
+de 0 a 3 aparece sempre da mesma forma, três bolinhas cheias até ao nível (`meter`).
 Os gráficos são HTML e CSS simples (sem bibliotecas nem Internet).
 """
 
@@ -45,7 +43,7 @@ EMOTION_ICONS = {"anger": "sentiment_extremely_dissatisfied", "disgust": "sick",
 
 # --- Recursos em cache --------------------------------------------------------------
 # Na app, o XLM-EMO e o PtVId correm no CPU: só leem um texto de cada vez (é rápido) e a GPU fica
-# para os dois LLM, que o modo PT-BR → PT-PT usa ao mesmo tempo (≈12 GB de 16).
+# para os dois LLM, que o modo de tradução usa ao mesmo tempo (≈12 GB de 16).
 SMALL_MODELS_DEVICE = torch.device("cpu")
 
 @st.cache_resource
@@ -82,11 +80,8 @@ def llm_intensities(text: str, model: str | None = None) -> dict[str, int] | Non
 
 
 # --- Estilo -----------------------------------------------------------------------------
-# Inspirado nas apps de emoções (How We Feel, o Mood Meter de Yale): o fundo é uma "paisagem" suave
-# com as cores das emoções, e o conteúdo vive em cartões brancos com sombra. O cabeçalho tem um
-# gradiente que se move devagar; os cartões entram um a um e sobem um pouco ao passar o rato; o ícone
-# da emoção dominante flutua. Quem pediu ao sistema menos movimento não vê animações.
-# Só usa as classes .st-key-<key> que o Streamlit cria para elementos com key=.
+# Fundo com as cores das emoções e conteúdo em cartões brancos. Quem pediu ao sistema menos movimento não
+# vê animações. Só usa as classes .st-key-<key> que o Streamlit cria para elementos com key=.
 
 SHADOW = "0 1px 2px rgba(60, 40, 120, .05), 0 16px 36px -18px rgba(60, 40, 120, .28)"
 SHADOW_HOVER = "0 2px 4px rgba(60, 40, 120, .06), 0 24px 44px -18px rgba(60, 40, 120, .36)"

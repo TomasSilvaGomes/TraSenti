@@ -35,8 +35,7 @@ from nucleo.prepare_data import normalize_text, squeeze_repeats
 
 logger = logging.getLogger(__name__)
 
-# Prompt v5: as regras do utilizador + exemplos inventados (nenhum vem do BRIGHTER) + regra dos
-# palavrões.
+# Os exemplos são inventados: nenhum vem do BRIGHTER, para não contaminar a avaliação.
 SYSTEM_PROMPT = (
     'Adapta textos de redes sociais de português do Brasil para português de Portugal, como os escreveria naturalmente uma pessoa de Portugal.\n'
     'Tens de ter em conta a ortografia e vocabulário português de Portugal, aquando da mudança de PT-BR para PT-PT, muitas coisas mudam a nivel do vocabulário, e ortografia, e tens de ter em conta essas mudanças.\n'

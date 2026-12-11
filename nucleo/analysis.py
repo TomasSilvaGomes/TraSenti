@@ -42,7 +42,7 @@ EXAMPLES = [
     "Obrigado a todos pelas mensagens de apoio, estou muito grato a cada um de vocês.",
 ]
 
-# Textos em português do Brasil para o modo "PT-BR → PT-PT". Inventados: nenhum vem do BRIGHTER
+# Textos em português do Brasil para o modo de tradução. Inventados: nenhum vem do BRIGHTER
 # nem dos exemplos do prompt de adaptação (localize.py), e nenhum tem palavrões.
 BR_EXAMPLES = [
     "Você não vai acreditar, passei na prova de direção!! tô muito feliz cara 😭",
@@ -225,21 +225,14 @@ def mask_profanity(text: str) -> str:
 
 
 # --- Só português: os modelos só recebem textos em português, de qualquer país -------------
-# Regra estrita: um texto só vai para os modelos se der para confirmar que está em português, do Brasil ou
-# de Portugal. Chega uma de duas provas:
-#   1. uma marca que só existe em português: palavras sobretudo do escrito informal ("não", "você", "vc",
-#      "tô", "pra", "kkk", "obrigado", "saudade", "fixe", "bué"), um pronome ligado por hífen ("amo-te",
-#      "diz-me") ou qualquer palavra com ã ou õ;
-#   2. com duas palavras ou mais, um detetor de língua local (py3langid, 97 línguas) dá ao português pelo
-#      menos 10% de probabilidade e pelo menos 30% da da língua mais provável, lendo o texto como está ou
-#      em minúsculas (é sensível a maiúsculas). Sem a 2.ª condição, "hola amigo, qué tal" passava: o
-#      português tinha 10%, mas o espanhol tinha 43%.
-# O detetor sozinho recusava textos curtos e informais ("morri de rir aqui" passava por galego), e com uma
-# palavra só não distingue nada ("saudade" saía hauçá); as marcas sozinhas não chegam para textos sem elas.
-# Juntas, recusam 105 das 106 frases de teste noutras línguas (passa "qué rabia me da"), 9 dos 2426 textos
-# do BRIGHTER PT-BR (dois estão mesmo em galego e em inglês) e 5 dos 800 em PT-PT, todos muito curtos ou
-# estranhos ("1850 Lei de Terras", "joga no lixo"). Uma palavra que também existe noutras línguas
-# ("triste", "amor") não prova nada sozinha: a app pede uma frase.
+# Um texto passa com uma de duas provas:
+#   1. uma marca que só existe em português: palavras sobretudo do escrito informal ("não", "você", "tô",
+#      "kkk", "fixe", "bué"), um pronome ligado por hífen ("amo-te") ou uma palavra com ã ou õ;
+#   2. com duas palavras ou mais, o py3langid dá ao português pelo menos 10% de probabilidade e pelo menos
+#      30% da da língua mais provável, com o texto como está ou em minúsculas (é sensível a maiúsculas).
+#      Sem os 30%, "hola amigo, qué tal" passava: o português tinha 10%, mas o espanhol tinha 43%.
+# O detetor sozinho recusa textos curtos e informais, e as marcas sozinhas não chegam para textos sem elas.
+# Uma palavra que também existe noutras línguas ("triste", "amor") não prova nada sozinha.
 PORTUGUESE_MIN_PROBABILITY = 0.1
 PORTUGUESE_VS_TOP = 0.3   # e o português tem de ter pelo menos 30% da probabilidade da língua mais provável
 FOREIGN_SURE = 0.5   # só se diz a língua quando o detetor tem esta confiança nela
@@ -302,15 +295,11 @@ def why_not_portuguese(text: str) -> str | None:
     return "Este texto não parece estar em português"
 
 
-# --- Do Brasil para Portugal: só se traduzem textos do Brasil ---------------------------------------
-# Traduzir para PT-PT um texto que já está em PT-PT não faz sentido. O PtVId sozinho não chega para o
-# recusar: vê 18% dos textos do BRIGHTER PT-BR como PT-PT, alguns com 99% e cheios de marcas do Brasil
-# ("vdd", "mano"). Por isso um texto só é recusado com três provas juntas: o PtVId dá PT-PT com 80% ou
-# mais, há uma marca de Portugal ("estou a fazer", "tens", "fixe", "telemóvel", "ganhámos", "diz-me") e
-# não há nenhuma do Brasil ("você", "tô", "kkk", "estou fazendo"). Um texto neutro, que se escreve igual
-# nos dois países ("que dia lindo"), passa. Recusa 6 dos 800 textos BRIGHTER do estudo (todos parecem mesmo de
-# Portugal: "nunca comeste", "quando tens alguém", "não tiverem cá"), 17 de 20 frases PT-PT escritas
-# para o teste (as 3 que passam são quase neutras) e nenhuma de 20 frases PT-BR.
+# --- Tradução: só se traduzem textos do Brasil ------------------------------------------------------
+# O PtVId sozinho não chega para recusar um texto: vê 18% dos textos do BRIGHTER PT-BR como PT-PT. Por isso
+# um texto só é recusado com três provas juntas: o PtVId dá PT-PT com 80% ou mais, há uma marca de Portugal
+# ("estou a fazer", "tens", "telemóvel", "diz-me") e não há nenhuma do Brasil ("você", "tô", "kkk",
+# "estou fazendo"). Um texto neutro, que se escreve igual nos dois países ("que dia lindo"), passa.
 PT_PT_SURE = 0.8
 ALREADY_EUROPEAN = "Este texto já parece estar em português de Portugal: escreve um texto do Brasil"
 BRAZIL_MARKS_RE = re.compile(
@@ -360,7 +349,7 @@ def present_emotions(values: dict[str, int] | None, emotions: list[str]) -> set[
 # --- Verificação rápida ------------------------------------------------------
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Lógica da app TP_NLP.")
+    parser = argparse.ArgumentParser(description="Lógica da app TraSenti.")
     parser.add_argument("--check", action="store_true", help="testa os dois modelos em 4 exemplos")
     args = parser.parse_args()
     if not args.check:

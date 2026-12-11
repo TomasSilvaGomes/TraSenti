@@ -4,12 +4,12 @@ seed: 42
 paths:
   data: data                       # br.csv (BRIGHTER) e pares.csv (os pares PT-BR / PT-PT do estudo)
   models: modelos/pesos            # XLM-EMO e PtVId descarregados
-  results: results                 # avaliação principal 
-  study: results/variedade         # estudo PT-BR vs PT-PT 
+  results: results                 # avaliação principal
+  study: results/variedade         # estudo PT-BR vs PT-PT
 
 # As seis emoções do BRIGHTER, sempre por esta ordem
 emotions: [anger, disgust, fear, joy, sadness, surprise]
-emotion_names:      
+emotion_names:
   anger: raiva
   disgust: nojo
   fear: medo
@@ -37,19 +37,19 @@ encoder:
   # O XLM-EMO escolhe sempre uma emoção. Só a conta como presente se a confiança chegar ao limiar
   thresholds: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
 
-# Modelo 2: LLM locais servidos pelo Ollama zero-shot: 6 emoções + intensidade
+# Modelo 2: LLM locais no Ollama, sem exemplos (zero-shot): 6 emoções e intensidade
 llm:
-  host: http://127.0.0.1:11434   
-  temperature: 0                 
-  timeout: 120                   
+  host: http://127.0.0.1:11434
+  temperature: 0
+  timeout: 120
   main: qwen                     # o LLM que a app usa para as emoções
   models:
-    qwen: qwen3-vl:8b-instruct                                  
-    amalia: hf.co/duarteocarmo/AMALIA-9B-0626-DPO-GGUF:Q4_K_M   
+    qwen: qwen3-vl:8b-instruct
+    amalia: hf.co/duarteocarmo/AMALIA-9B-0626-DPO-GGUF:Q4_K_M
   prompts: [neutro, variedade]
 
 app:
-  max_texts: 300     
+  max_texts: 300
   examples_per_emotion: 3
 
 # --- Estudo complementar: PT-BR vs PT-PT ------------------------------------------------------
@@ -65,8 +65,8 @@ varieties:
 # Adaptação PT-BR -> PT-PT, feita por um LLM português
 localize:
   model: hf.co/duarteocarmo/AMALIA-9B-0626-DPO-GGUF:Q4_K_M
-  max_tokens: 400          
-  min_ratio: 0.5           
+  max_tokens: 400
+  min_ratio: 0.5
   max_ratio: 2.0
 
 # Identificador de variedade: diz se um texto é PT-PT ou PT-BR (Sousa et al., AAAI 2025).

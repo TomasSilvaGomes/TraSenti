@@ -2,9 +2,8 @@
   fundo_frases_br.svg / fundo_brasil.svg     margem esquerda: frases do Brasil (em cima) e o Brasil (em baixo)
   fundo_portugal.svg / fundo_frases_pt.svg   margem direita: Portugal (em cima) e as mesmas frases de Portugal
   fundo_rota.svg                             a rota a pontos, por baixo do conteúdo, de uma margem à outra
-Cada peça ajusta-se à caixa que o CSS lhe dá (preserveAspectRatio meet), encostada ao lado do conteúdo. Contornos do Natural Earth 1:50m (domínio público).
-Feito em código para este trabalho (não foi tirado da Internet nem gerado por IA); só os contornos dos países
-vêm de dados, do Natural Earth 1:50m (domínio público), que não vão na entrega:
+Cada peça ajusta-se à caixa que o CSS lhe dá (preserveAspectRatio meet), encostada ao lado do conteúdo.
+Os contornos dos países vêm do Natural Earth 1:50m (domínio público), que não fica no repositório:
   curl -L -o paises.geojson https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/ne_50m_admin_0_countries.geojson
   uv run python -m app.desenhar_fundo paises.geojson static/Figtree-500.woff2 static"""
 import base64

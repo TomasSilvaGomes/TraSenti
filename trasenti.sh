@@ -51,7 +51,7 @@ else
   uv run python -m modelos.download_models
 fi
 
-# 5. Ollama: liga-o só nesta máquina (127.0.0.1) se ainda não estiver a correr
+# 5. Ollama: liga-o só na máquina pessoal (127.0.0.1) se ainda não estiver a correr
 info "Ollama"
 host="$(config "c['llm']['host']")"
 if ! curl -sf "$host/api/version" >/dev/null; then
@@ -72,7 +72,7 @@ for model in $(config "' '.join(sorted({*c['llm']['models'].values(), c['localiz
   fi
 done
 
-# 7. A app, ou as experiências (a app não precisa delas: os resultados são para o relatório)
+# 7. A app, ou as experiências 
 if [[ "$mode" == app ]]; then
   info "A abrir a app em http://127.0.0.1:8501 (Ctrl+C para sair)"
   uv run streamlit run streamlit_app.py

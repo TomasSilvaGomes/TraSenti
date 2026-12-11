@@ -1,5 +1,3 @@
-# TP_NLP: configuração central. Para mudar dados, modelos ou caminhos, muda aqui e não no código.
-
 seed: 42
 
 # Pastas (relativas à pasta do projeto).

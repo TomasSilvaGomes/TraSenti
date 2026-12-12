@@ -28,7 +28,7 @@ Principais resultados:
 
 Tudo corre no computador. Os LLM correm no Ollama, que só aceita pedidos locais. Só é preciso Internet na primeira vez, para descarregar os dados e os modelos.
 
-![Arquitetura em quatro fases (fontes, preparação, modelos, resultados): o texto do utilizador passa pelo filtro de português e os dados do BRIGHTER, com 800 textos em PT-PT escritos pelo AMALIA, vão para os quatro modelos, servidos neste computador pelo Ollama; daí saem as respostas para a app e as previsões para os estudos](imagens/arquitetura_trasenti.png)
+![Arquitetura em quatro fases (fontes, preparação, modelos, resultados): o texto do utilizador passa pelo filtro de português e os dados do BRIGHTER, com 800 textos em PT-PT escritos pelo AMALIA, vão para os quatro modelos, servidos no computador pelo Ollama; daí saem as respostas para a app e as previsões para os estudos](imagens/arquitetura_trasenti.png)
 
 Na raiz estão o arranque (`trasenti.sh`), a entrada da app (`streamlit_app.py`) e a configuração (`config.yaml`). O resto do código está organizado em pastas, uma por tema:
 
@@ -78,7 +78,7 @@ O `trasenti.sh` faz o seguinte:
 
 - instala as bibliotecas nas versões do `uv.lock`;
 - descarrega o que faltar;
-- liga o Ollama só para este computador;
+- liga o Ollama só para o computador;
 - abre a app ou corre os estudos.
 
 
